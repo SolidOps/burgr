@@ -25,11 +25,11 @@ namespace SolidOps.Burgr.Core
         private static readonly string[] OptionNames =
         [
             "projectDir", "buildingDir", "dllFolderPath", "identityKeysType", "forcedPrefix",
-            "overrideDestination", "onlyOneDll", "templateSpecDirectory", "harness", "scaffold"
+            "overrideDestination", "onlyOneDll", "templateSpecDirectory", "harness", "scaffold", "rewrite"
         ];
 
         // options written without a value: --scaffold stands for --scaffold=true
-        private static readonly string[] FlagNames = ["scaffold"];
+        private static readonly string[] FlagNames = ["scaffold", "rewrite"];
 
         private static List<Assembly> referencedAssemblies = new List<Assembly>();
         public static int Launch(params string[] args)
@@ -72,6 +72,8 @@ namespace SolidOps.Burgr.Core
             }
             // models are read from the specs directory by default, not from where burgr is run
             modelSpecDirectory = Directory.GetCurrentDirectory();
+            // where burgr.json is read, and burgr.output written
+            string specsDirectory = Directory.GetCurrentDirectory();
 
             string jsonFileContent = null;
             if (args.Length >= 1 && args[0].StartsWith("{", StringComparison.Ordinal))
@@ -218,6 +220,11 @@ namespace SolidOps.Burgr.Core
             generatorTypeNames ??= manifest?.Generators ?? DefaultGenerators;
 
             var scaffold = ScaffoldOption(args);
+            var rewrite = RewriteOption(args);
+            if (rewrite != ScaffoldRewrite.None && !scaffold)
+            {
+                throw new ArgumentException($"--rewrite only applies to --scaffold: it rewrites the scaffolded files listed in {ScaffoldOutput.FileName}.");
+            }
             var harnessArg = args.FirstOrDefault(a => a.StartsWith("/harness:", StringComparison.Ordinal));
             if (harnessArg != null)
             {
@@ -311,8 +318,11 @@ namespace SolidOps.Burgr.Core
                 GeneratedFileSuffix = generatedFileSuffix,
                 FrameworkFileSuffix = frameworkFileSuffix,
                 Scaffold = scaffold,
+                Rewrite = rewrite,
+                ScaffoldOutputPath = Path.Combine(specsDirectory, ScaffoldOutput.FileName),
                 Tokens = manifest?.Tokens ?? new TemplateTokens(),
                 EnumType = manifest?.EnumType ?? new TemplateEnumType(),
+                SimpleTypeNames = manifest?.GetSimpleTypeNames() ?? SimpleTypeNames.FullName,
                 ToRemoveAtGenerationIdentifier = toRemoveAtGenerationIdentifier,
                 ToRemoveIfNoAPIIdentifier = toRemoveIfNoAPIIdentifier
             };
@@ -395,6 +405,18 @@ namespace SolidOps.Burgr.Core
             return bool.TryParse(arg.Replace("/scaffold:", string.Empty), out var scaffold)
                 ? scaffold
                 : throw new ArgumentException($"'{arg}': --scaffold takes no value, or true / false.");
+        }
+
+        private static ScaffoldRewrite RewriteOption(string[] args)
+        {
+            var arg = args.FirstOrDefault(a => a.StartsWith("/rewrite:", StringComparison.Ordinal));
+            return arg?.Replace("/rewrite:", string.Empty) switch
+            {
+                null or "false" => ScaffoldRewrite.None,
+                "true" => ScaffoldRewrite.Unchanged,
+                "force" => ScaffoldRewrite.Force,
+                _ => throw new ArgumentException($"'{arg}': --rewrite takes no value, or true / false / force."),
+            };
         }
 
         // A specs directory missing or empty gets the starter model of the template set given on

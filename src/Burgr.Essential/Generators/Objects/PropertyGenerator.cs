@@ -1,10 +1,11 @@
 ﻿using SolidOps.Burgr.Core;
 using SolidOps.Burgr.Core.Descriptors;
 using SolidOps.Burgr.Core.Generators;
+using System.Text.RegularExpressions;
 
 namespace SolidOps.Burgr.Essential.Generators.Objects;
 
-public class PropertyGenerator : BaseBurgrGenerator, IGenerator
+public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
 {
     public static string Name = "Property";
     public override string DescriptorType => Name;
@@ -604,6 +605,11 @@ public class PropertyGenerator : BaseBurgrGenerator, IGenerator
                     result = string.Empty;
                 }
             }
+
+            if (GeneratorOptions.Scaffold)
+            {
+                result = ValidationRuleMarker().Replace(result, string.Empty);
+            }
         }
 
         return result;
@@ -655,6 +661,10 @@ public class PropertyGenerator : BaseBurgrGenerator, IGenerator
         result = result.Replace("_CONSTRAINT_PARAMS_", constraintParams);
         return result;
     }
+
+    // the rule line only selects the block: scaffolded code carries no marker
+    [GeneratedRegex(@"^[ \t]*// VALIDATION RULE - [A-Z_]+[ \t]*(\r?\n)?", RegexOptions.Multiline)]
+    private static partial Regex ValidationRuleMarker();
 }
 
 public class PropertyTemplateParser : ITemplateParser

@@ -19,6 +19,19 @@ namespace SolidOps.Burgr.Core
         public string ProjectFile { get; set; }
         public TemplateTokens Tokens { get; set; }
         public TemplateEnumType EnumType { get; set; }
+        // "FullName" (System.String, by default) or "Keyword" (string): how burgr writes the C#
+        // type of a simple property
+        public string SimpleTypeNames { get; set; }
+
+        public SimpleTypeNames GetSimpleTypeNames()
+        {
+            return SimpleTypeNames switch
+            {
+                null or nameof(Core.SimpleTypeNames.FullName) => Core.SimpleTypeNames.FullName,
+                nameof(Core.SimpleTypeNames.Keyword) => Core.SimpleTypeNames.Keyword,
+                _ => throw new ArgumentException($"SimpleTypeNames '{SimpleTypeNames}' in {FileName}: use {nameof(Core.SimpleTypeNames.FullName)} or {nameof(Core.SimpleTypeNames.Keyword)}."),
+            };
+        }
 
         public static TemplateManifest Read(string templatesDirectory)
         {

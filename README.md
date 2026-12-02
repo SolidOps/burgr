@@ -37,6 +37,7 @@ Each stage is pluggable: bring your own model parser, template engine or code ge
 - **Consistency and speed.** The structural code (entities, DTOs, persistence, API, client) is written once, in templates, and stays identical across every entity and project. No copy-paste drift, nothing to review in the generated files.
 - **A model as the source of truth.** The YAML model is small, readable and validatable, and can produce several outputs from one description: code, database schema, diagrams.
 - **Your own conventions.** Template sets are plain packages: use the public ones ([Mini and Onion](#template-sources)) or write your own for your architecture, even in another language.
+- **Or just a head start.** [`--scaffold`](#scaffolding-write-once-then-own-the-code) writes the same code once, under plain names, for you to own and edit: no generated files in the repository.
 - **AI coding agents.** A *Model-Driven Harness*: the AI writes the model, a deterministic generator writes the code, the tests decide. This is one use of burgr, not a requirement: nothing in the tool needs an AI, and the harness is opt-in.
 
 ### With an AI agent: the harness
@@ -172,20 +173,38 @@ The code generated from the Mini set is yours: its templates are under
 ### Scaffolding: write once, then own the code
 
 ```sh
-dotnet burgr specs/ --scaffold
+dotnet burgr specs/ --scaffold              # write the files that do not exist yet
+dotnet burgr specs/ --scaffold --rewrite    # also bring untouched ones up to date
 ```
 
-The same code, written as a starting point rather than kept in sync with the model:
+By default the generated files belong to burgr: rewritten at each run, never edited.
+`--scaffold` writes the same code as a starting point that belongs to your project, for a
+repository that must hold no code marked as generated, or for code you mean to take over by
+hand:
 
 - files take their plain name (`TodoModel.cs`, not `TodoModel.g.cs`; framework files lose
-  `.f` too), whatever `burgr.json` says, and carry no region marker comments;
-- an existing file is never rewritten nor deleted: it is listed as skipped. After a model
-  change, a new run writes only the new files (a new entity's per-model files, for
-  instance); what changes in an existing one (a `DbSet` in the `DbContext`) is yours to add;
+  `.f` too), whatever `burgr.json` says, and carry no region marker comments nor
+  `// VALIDATION RULE - …` lines;
+- an existing file is never deleted, nor rewritten without `--rewrite`: it is listed as
+  skipped. After a model change, a new run writes only the new files (a new entity's
+  per-model files, for instance); what changes in an existing one (a `DbSet` in the
+  `DbContext`) is yours to add;
+- `burgr.output`, written next to `burgr.json`, lists the files scaffolding wrote (relative
+  to `BuildingDirectory`) with the SHA-256 of what it wrote. An entry stays while its file
+  exists, even when a run's `Templates` do not produce it. Commit it: it is how `--rewrite`
+  tells burgr's files from yours, on any machine;
+- `--rewrite` rewrites the files of `burgr.output` still as burgr wrote them, so that they
+  follow the templates; one edited by hand is skipped and listed. `--rewrite=force`
+  rewrites those too. A file absent from `burgr.output` (written by hand, or scaffolded
+  before it existed) is never rewritten. `--rewrite` without `--scaffold` is refused;
 - a hand-written part of a partial class named after its generated part
   (`UMDbContext.cs` next to `UMDbContext.g.cs`) blocks it: rename it before scaffolding;
 - two templates whose files would get the same plain name are refused;
 - `--harness` is refused with it: the harness guards generated files, and there are none.
+
+To scaffold into an existing repository, `OverrideDestination` in `burgr.json` sends each
+layer into the folder of its existing project, and burgr writes no project file in a folder
+that already holds one: see [Configuration](#configuration--burgrjson).
 
 ---
 
@@ -410,7 +429,7 @@ enums:
 | `Templates` | Ordered list of template names to apply |
 | `Generators` | List of generator types to activate |
 | `ModelMonitored` | `true` to watch files and regenerate automatically |
-| `OverrideDestination` | Redirect a template's output: `"NgClient=../../angular/projects/lib"` |
+| `OverrideDestination` | Send template folders' output to a folder of your own, relative to `BuildingDirectory`: `"Api=Acme.Shop.Api;Domain=Acme.Shop.Domain"`. The key is the end of the template folder name, after a dot (`Api` for `Acme.Templates.Api`). Files go to `<folder>/<destination_suffix>`, without the module folder burgr inserts otherwise |
 | `GeneratedFilePrefix`, `GeneratedFileSuffix` | Name of a generated file: `<prefix><name><suffix>.<ext>`, `""` and `.g` by default (`ProductEntity.g.cs`) |
 | `FrameworkFileSuffix` | Suffix of the [framework files](#framework-files) of the template set, `.f` by default (`AggregateRoot.f.cs`); must differ from `GeneratedFileSuffix` |
 
@@ -482,6 +501,7 @@ optional:
 | `ProjectFile` | Project file written for a C# module that has none yet, the module namespace token standing for `<NamespaceName>.<module>`. Without it, burgr writes a plain `net10.0` class library. An existing project file is never touched. A template folder can declare its own, see [Project files](#project-files). |
 | `Tokens` | Names of the [module tokens](#module-tokens) used by the set's templates. |
 | `EnumType` | How burgr names an enum it writes itself, in a method parameter for instance: `<module namespace><Prefix><Name><Suffix>`. `{ "Prefix": ".Contracts.Enums.", "Suffix": "Enum" }` by default; Onion uses `{ "Prefix": ".Domain.", "Suffix": "" }`. |
+| `SimpleTypeNames` | How burgr writes the C# type of a simple property (`_SIMPLE__TYPE_`, `_DEFAULT_VALUE_`): `FullName` (`System.String`, `default(System.Int32)`), by default, or `Keyword` (`string`, `default(int)`, `string?`). A type without a keyword keeps its full name (`System.DateTime`). |
 
 Template sets published on NuGet carry the `burgr-templates` tag.
 
@@ -619,7 +639,34 @@ layer, to reference another layer:
 ```
 
 burgr refuses two template folders declaring different project files for the same project.
-An existing project file is never touched.
+An existing project file is never touched, and a folder that already holds a project file
+under another name (`Acme.Shop.csproj`, `Shop.Database.sqlproj`) gets none.
+
+### Per-model files
+
+A template with `is_generate_per_model_description: true` writes one file per model,
+named `<model><file_suffix>`: the model name in PascalCase for a C# template
+(`ProductTagValidator.cs`), as written in the spec otherwise (`product_tag.html`).
+
+`CLASSNAME` and `_CLASSNAMES_` in `file_suffix` place the model name, singular or plural,
+in PascalCase, and nothing is prepended: the name can then sit in a folder or in the
+middle of the file name.
+
+```yaml
+source_templates:
+  details_view:
+    source: Details.cshtml.tpl
+    file_suffix: CLASSNAME/Partial/Details_CLASSNAME.cshtml   # ProductTag/Partial/Details_ProductTag.cshtml
+    destination_suffix: Views
+    destination_language: CS
+    is_generate_per_model_description: true
+  table:
+    source: Table.sql.tpl
+    file_suffix: _CLASSNAMES_.sql                             # ProductTags.sql
+    destination_suffix: Tables
+    destination_language: CS
+    is_generate_per_model_description: true
+```
 
 ### Framework files
 

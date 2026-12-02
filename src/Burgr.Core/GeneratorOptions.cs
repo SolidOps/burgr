@@ -1,5 +1,13 @@
 ﻿namespace SolidOps.Burgr.Core
 {
+    public enum SimpleTypeNames
+    {
+        // System.String, System.Int32
+        FullName,
+        // string, int: C# keywords, the other types keep their full name (System.DateTime)
+        Keyword,
+    }
+
     public static class GeneratorOptions
     {
         public class Tags
@@ -41,5 +49,7 @@
         // type of an enum outside its own templates (method parameters and results...): <module namespace><prefix><Name><suffix>
         public static string EnumTypePrefix { get; set; } = TemplateEnumType.DefaultPrefix;
         public static string EnumTypeSuffix { get; set; } = TemplateEnumType.DefaultSuffix;
+
+        public static SimpleTypeNames SimpleTypeNames { get; set; }
     }
 }

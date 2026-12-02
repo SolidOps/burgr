@@ -65,6 +65,26 @@ public class ProjectFileTests
     }
 
     [TestMethod]
+    [DataRow("Acme.Shop.csproj")]
+    [DataRow("Acme.Shop.Database.sqlproj")]
+    public void NoProjectFileIsWrittenNextToAnExistingOne(string existingProject)
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var templates = CopyMiniTemplates(work);
+            var specs = WriteSpecs(work);
+            var module = Path.Combine(work, "output", "Shop");
+            Directory.CreateDirectory(module);
+            File.WriteAllText(Path.Combine(module, existingProject), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+
+            DeterminismTests.RunBurgr(specs, "/templateSpecDirectory:" + templates);
+
+            CollectionAssert.AreEqual(new[] { existingProject }, Directory.GetFiles(module, "*.*proj").Select(Path.GetFileName).ToArray());
+            Assert.IsTrue(File.Exists(Path.Combine(module, "Domain", "ShopModel.g.cs")));
+        });
+    }
+
+    [TestMethod]
     public void MissingProjectFileIsRefused()
     {
         DeterminismTests.InWorkDirectory(work =>

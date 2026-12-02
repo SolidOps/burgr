@@ -37,6 +37,30 @@ public abstract class BaseConversionService : IConversionService
         { typeof(Guid), "guid" }
     };
 
+    private static readonly Dictionary<Type, string> CSharpKeywords = new()
+    {
+        { typeof(byte), "byte" },
+        { typeof(sbyte), "sbyte" },
+        { typeof(short), "short" },
+        { typeof(ushort), "ushort" },
+        { typeof(int), "int" },
+        { typeof(uint), "uint" },
+        { typeof(long), "long" },
+        { typeof(ulong), "ulong" },
+        { typeof(float), "float" },
+        { typeof(double), "double" },
+        { typeof(decimal), "decimal" },
+        { typeof(object), "object" },
+        { typeof(bool), "bool" },
+        { typeof(char), "char" },
+        { typeof(string), "string" },
+    };
+
+    private static string Keyword(Type type)
+    {
+        return GeneratorOptions.SimpleTypeNames == SimpleTypeNames.Keyword && CSharpKeywords.TryGetValue(type, out var keyword) ? keyword : null;
+    }
+
     public static readonly Dictionary<string, Type> ReverseAliases =
         new Dictionary<string, Type>()
     {
@@ -370,6 +394,11 @@ public abstract class BaseConversionService : IConversionService
             }
             else
             {
+                var keyword = Keyword(simpleType);
+                if (keyword != null)
+                {
+                    return model.Is("Null") ? keyword + "?" : keyword;
+                }
                 var tmp = ConvertToPropertyType(typeName);
                 if (simpleType.IsValueType || simpleType == typeof(string))
                 {
@@ -384,7 +413,7 @@ public abstract class BaseConversionService : IConversionService
         else
         {
             string typeName = simpleType.FullName.Replace("[]", "");
-            return "List<" + ConvertToPropertyType(typeName) + ">";
+            return "List<" + (Keyword(simpleType) ?? ConvertToPropertyType(typeName)) + ">";
         }
     }
 
@@ -403,7 +432,7 @@ public abstract class BaseConversionService : IConversionService
         {
             return "string.Empty";
         }
-        return $"default({simpleType.FullName})";
+        return $"default({Keyword(simpleType) ?? simpleType.FullName})";
     }
 
     public virtual string EnumPropertyType(ModelDescriptor model, string suffix, bool preventList)

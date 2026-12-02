@@ -35,12 +35,17 @@ namespace SolidOps.Burgr.Core
 
         public string FrameworkFileSuffix { get; set; }
 
-        // written once under their plain name, without markers, then never rewritten nor deleted
+        // written once under their plain name, without markers, then never deleted, nor
+        // rewritten but by Rewrite, and only those listed in ScaffoldOutputPath
         public bool Scaffold { get; set; }
+        public ScaffoldRewrite Rewrite { get; set; }
+        public string ScaffoldOutputPath { get; set; }
 
         public TemplateTokens Tokens { get; set; } = new();
 
         public TemplateEnumType EnumType { get; set; } = new();
+
+        public SimpleTypeNames SimpleTypeNames { get; set; }
 
         public string ToRemoveAtGenerationIdentifier { get; set; } = "to remove at generation";
         public string ToRemoveIfNoAPIIdentifier { get; set; } = "to remove if NO_API";
@@ -102,6 +107,7 @@ namespace SolidOps.Burgr.Core
             generatorSettings.EnumType ??= new TemplateEnumType();
             GeneratorOptions.EnumTypePrefix = generatorSettings.EnumType.Prefix ?? string.Empty;
             GeneratorOptions.EnumTypeSuffix = generatorSettings.EnumType.Suffix ?? string.Empty;
+            GeneratorOptions.SimpleTypeNames = generatorSettings.SimpleTypeNames;
 
             GeneratorOptions.Scaffold = generatorSettings.Scaffold;
             if (generatorSettings.Scaffold)
@@ -228,6 +234,8 @@ namespace SolidOps.Burgr.Core
             List<string> emptiedFrameworkFolder = new List<string>();
             Dictionary<string, string> deletedFileContent = new Dictionary<string, string>();
             List<string> skippedFiles = new List<string>();
+            List<string> editedFiles = new List<string>();
+            ScaffoldOutput scaffoldOutput = generatorSettings.Scaffold ? ScaffoldOutput.Read(generatorSettings.ScaffoldOutputPath, generatorSettings.BuildingDirectory) : null;
             Dictionary<string, string> folderProjectFiles = GetFolderProjectFiles(moduleGenerationResults);
 
             foreach (KeyValuePair<string, ModuleGenerationResult> moduleResult in moduleGenerationResults)
@@ -283,7 +291,7 @@ namespace SolidOps.Burgr.Core
                     }
 
                     string projectFilePath = GetProjectFilePath(fileResult.Value);
-                    if (projectFilePath != null && !File.Exists(projectFilePath))
+                    if (projectFilePath != null && !File.Exists(projectFilePath) && !HasProjectFile(Path.GetDirectoryName(projectFilePath)))
                     {
                         FileInfo fileInfo = new(projectFilePath);
                         if (!fileInfo.Directory.Exists)
@@ -347,15 +355,32 @@ namespace SolidOps.Burgr.Core
                         {
                             continue;
                         }
+                        string message = $"Create file {filePath}";
                         if (File.Exists(filePath))
                         {
-                            skippedFiles.Add(filePath);
-                            Console.WriteLine($"Skip existing file {filePath}");
-                            continue;
+                            if (generatorSettings.Rewrite == ScaffoldRewrite.None || !scaffoldOutput.Contains(filePath))
+                            {
+                                skippedFiles.Add(filePath);
+                                Console.WriteLine($"Skip existing file {filePath}");
+                                continue;
+                            }
+                            if (generatorSettings.Rewrite == ScaffoldRewrite.Unchanged && !scaffoldOutput.IsUnchanged(filePath))
+                            {
+                                editedFiles.Add(filePath);
+                                Console.WriteLine($"Skip file edited by hand {filePath}");
+                                continue;
+                            }
+                            if (File.ReadAllText(filePath) == fileContent)
+                            {
+                                scaffoldOutput.Record(filePath);
+                                continue;
+                            }
+                            message = $"Rewrite file {filePath}";
                         }
                         _ = Directory.CreateDirectory(new FileInfo(filePath).DirectoryName);
                         File.WriteAllText(filePath, fileContent);
-                        Console.WriteLine($"Create file {filePath}");
+                        scaffoldOutput.Record(filePath);
+                        Console.WriteLine(message);
                         continue;
                     }
 
@@ -397,8 +422,21 @@ namespace SolidOps.Burgr.Core
 
             if (skippedFiles.Count > 0)
             {
-                Console.WriteLine($"{skippedFiles.Count} existing file(s) skipped: scaffolding never rewrites a file, complete them by hand if the model changed.");
+                Console.WriteLine(generatorSettings.Rewrite == ScaffoldRewrite.None
+                    ? $"{skippedFiles.Count} existing file(s) skipped: scaffolding rewrites no file without --rewrite, complete them by hand if the model changed."
+                    : $"{skippedFiles.Count} existing file(s) skipped: not written by scaffolding (absent from {ScaffoldOutput.FileName}), complete them by hand if the model changed.");
             }
+            if (editedFiles.Count > 0)
+            {
+                Console.WriteLine($"{editedFiles.Count} file(s) edited by hand skipped: --rewrite=force rewrites them too.");
+            }
+            scaffoldOutput?.Save();
+        }
+
+        // a folder that already holds a project (.csproj, .sqlproj…), under another name, is that project
+        private static bool HasProjectFile(string directory)
+        {
+            return Directory.Exists(directory) && Directory.EnumerateFiles(directory, "*.*proj", SearchOption.TopDirectoryOnly).Any();
         }
 
         private static string GetProjectFilePath(FileGenerationResult result)

@@ -3,6 +3,7 @@ using SolidOps.Burgr.Core.Descriptors;
 using SolidOps.Burgr.Core.Generators;
 using SolidOps.Burgr.Core.Outputs;
 using SolidOps.Burgr.Core.Template;
+using SolidOps.SubZero;
 
 namespace SolidOps.Burgr.Core
 {
@@ -155,9 +156,19 @@ namespace SolidOps.Burgr.Core
             {
                 fileName = Utilities.GetFileName(string.Empty, sourceTemplate.FileSuffix, null, generatorSettings.GeneratedFilePrefix, generatorSettings.FrameworkFileSuffix);
             }
+            else if (sourceTemplate.IsGereratePerModelDescription && sourceTemplate.FileSuffix.Contains("CLASSNAME", StringComparison.Ordinal))
+            {
+                // the file_suffix places the class name itself: CLASSNAME/CLASSNAMEVM.cs, _CLASSNAMES_.sql
+                string filePattern = sourceTemplate.FileSuffix
+                    .Replace("_CLASSNAMES_", TextHelper.ConvertToPascalCase(descriptor.PluralName), StringComparison.Ordinal)
+                    .Replace("CLASSNAME", TextHelper.ConvertToPascalCase(descriptor.Name), StringComparison.Ordinal);
+                fileName = Utilities.GetFileName(string.Empty, filePattern, sourceTemplate.PathStyle, generatorSettings.GeneratedFilePrefix, generatorSettings.GeneratedFileSuffix);
+            }
             else if (sourceTemplate.IsGereratePerModelDescription)
             {
-                fileName = Utilities.GetFileName(descriptor.Name, sourceTemplate.FileSuffix, sourceTemplate.PathStyle, generatorSettings.GeneratedFilePrefix, generatorSettings.GeneratedFileSuffix);
+                // a C# file takes the name of its class
+                string modelName = sourceTemplate.DestinationLanguage == "CS" ? TextHelper.ConvertToPascalCase(descriptor.Name) : descriptor.Name;
+                fileName = Utilities.GetFileName(modelName, sourceTemplate.FileSuffix, sourceTemplate.PathStyle, generatorSettings.GeneratedFilePrefix, generatorSettings.GeneratedFileSuffix);
             }
 
             string destinationFolder = sourceTemplate.DestinationPath;
