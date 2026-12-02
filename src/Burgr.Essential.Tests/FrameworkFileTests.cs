@@ -5,7 +5,7 @@ namespace SolidOps.Burgr.Essential.Tests;
 [TestClass]
 public class FrameworkFileTests
 {
-    private const string MinimalConfig = """{ "ProjectName": "Shop", "NamespaceName": "Acme", "BuildingDirectory": "../output/" }""";
+    internal const string MinimalConfig = """{ "ProjectName": "Shop", "NamespaceName": "Acme", "BuildingDirectory": "../output/" }""";
     private const string Model = """
         burgr-model-version: 1.0.0
 
@@ -142,14 +142,14 @@ public class FrameworkFileTests
         });
     }
 
-    private static string CopyMiniTemplates(string work)
+    internal static string CopyMiniTemplates(string work)
     {
         var templates = Path.Combine(work, "templates");
         DeterminismTests.CopyDirectory(Path.Combine(DeterminismTests.GetMetadata("TemplatesDirectory"), "Mini", "templates"), templates);
         return templates;
     }
 
-    private static void AddFrameworkTemplate(string templates, string name, string fileName, string content, string fileKind = "framework")
+    internal static void AddFrameworkTemplate(string templates, string name, string fileName, string content, string fileKind = "framework")
     {
         File.WriteAllText(Path.Combine(templates, "Domain", fileName + ".tpl"), content);
         File.AppendAllText(Path.Combine(templates, "Domain", "burgr.yaml"), $"""

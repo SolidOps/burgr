@@ -169,6 +169,24 @@ of the feature. The [Mini API sample](src/Samples/3.%20Mini%20API) adds tests.
 The code generated from the Mini set is yours: its templates are under
 [MIT-0](src/Templates/Mini/LICENSE), which requires no attribution.
 
+### Scaffolding: write once, then own the code
+
+```sh
+dotnet burgr specs/ --scaffold
+```
+
+The same code, written as a starting point rather than kept in sync with the model:
+
+- files take their plain name (`TodoModel.cs`, not `TodoModel.g.cs`; framework files lose
+  `.f` too), whatever `burgr.json` says, and carry no region marker comments;
+- an existing file is never rewritten nor deleted: it is listed as skipped. After a model
+  change, a new run writes only the new files (a new entity's per-model files, for
+  instance); what changes in an existing one (a `DbSet` in the `DbContext`) is yours to add;
+- a hand-written part of a partial class named after its generated part
+  (`UMDbContext.cs` next to `UMDbContext.g.cs`) blocks it: rename it before scaffolding;
+- two templates whose files would get the same plain name are refused;
+- `--harness` is refused with it: the harness guards generated files, and there are none.
+
 ---
 
 ## YAML spec reference

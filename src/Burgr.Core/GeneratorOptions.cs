@@ -36,6 +36,8 @@
 
         public static bool OnlyOneDll { get; set; }
 
+        public static bool Scaffold { get; set; }
+
         // type of an enum outside its own templates (method parameters and results...): <module namespace><prefix><Name><suffix>
         public static string EnumTypePrefix { get; set; } = TemplateEnumType.DefaultPrefix;
         public static string EnumTypeSuffix { get; set; } = TemplateEnumType.DefaultSuffix;

@@ -121,11 +121,25 @@ namespace SolidOps.Burgr.Core.Generators
 
         public virtual string AfterGenerate(string content, TemplateDescriptor template)
         {
-            return GenerateCount == 0 ? Utilities.SingleNewLine : GetHeader(template) + content + Utilities.SingleNewLine;
+            if (GenerateCount == 0)
+            {
+                return Utilities.SingleNewLine;
+            }
+            string header = GetHeader(template);
+            // the indentation of the region line is that of the header, or of the first line without it
+            if (header.Length == 0)
+            {
+                content = content.TrimStart(' ', '\t');
+            }
+            return header + content + Utilities.SingleNewLine;
         }
 
         public virtual string GetHeader(TemplateDescriptor descriptor)
         {
+            if (GeneratorOptions.Scaffold)
+            {
+                return string.Empty;
+            }
             return GetCommentMarkerStart(descriptor.DestinationLanguage) + descriptor.DescriptorType + " " + descriptor.Headers + GetCommentMarkerEnd(descriptor.DestinationLanguage) + Utilities.SingleNewLine;
         }
 

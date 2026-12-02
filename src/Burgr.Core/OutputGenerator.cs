@@ -11,6 +11,7 @@ namespace SolidOps.Burgr.Core
         private readonly Dictionary<string, FullModelDescription> modelDescriptions;
         private readonly Dictionary<string, IGenerator> generators;
         private readonly GeneratorSettings generatorSettings;
+        private readonly Dictionary<string, SourceTemplate> fileTemplates = new();
         public string[] SourceTemplateFileSuffixDebugFilters = new string[]
         {
             // "Repository.cs"
@@ -217,6 +218,13 @@ namespace SolidOps.Burgr.Core
 
             string filePath = Path.Combine(destinationFolder, fileName);
             filePath = AdjustFilePath(filePath, descriptor, sourceTemplate, destinationFolder, moduleName);
+
+            // without suffixes, a framework file and a generated one may end up with the same name
+            if (generatorSettings.Scaffold && fileTemplates.TryGetValue(filePath, out var otherTemplate) && otherTemplate != sourceTemplate)
+            {
+                throw new InvalidOperationException($"Scaffolding writes the templates {otherTemplate.FileSuffix} and {sourceTemplate.FileSuffix} to the same file {filePath}: rename one of them (file_suffix in burgr.yaml)");
+            }
+            fileTemplates[filePath] = sourceTemplate;
 
             if (!moduleGenerationResult.FileGenerationResults.ContainsKey(filePath))
             {

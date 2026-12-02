@@ -35,6 +35,9 @@ namespace SolidOps.Burgr.Core
 
         public string FrameworkFileSuffix { get; set; }
 
+        // written once under their plain name, without markers, then never rewritten nor deleted
+        public bool Scaffold { get; set; }
+
         public TemplateTokens Tokens { get; set; } = new();
 
         public TemplateEnumType EnumType { get; set; } = new();
@@ -100,7 +103,14 @@ namespace SolidOps.Burgr.Core
             GeneratorOptions.EnumTypePrefix = generatorSettings.EnumType.Prefix ?? string.Empty;
             GeneratorOptions.EnumTypeSuffix = generatorSettings.EnumType.Suffix ?? string.Empty;
 
-            if (generatorSettings.FrameworkFileSuffix == generatorSettings.GeneratedFileSuffix)
+            GeneratorOptions.Scaffold = generatorSettings.Scaffold;
+            if (generatorSettings.Scaffold)
+            {
+                generatorSettings.GeneratedFilePrefix = string.Empty;
+                generatorSettings.GeneratedFileSuffix = string.Empty;
+                generatorSettings.FrameworkFileSuffix = string.Empty;
+            }
+            else if (generatorSettings.FrameworkFileSuffix == generatorSettings.GeneratedFileSuffix)
                 throw new ArgumentException($"FrameworkFileSuffix and GeneratedFileSuffix are both '{generatorSettings.FrameworkFileSuffix}': framework files must be told apart from generated ones");
 
             GeneratorOptions.BuildingDirectory = settings.BuildingDirectory;
@@ -217,6 +227,7 @@ namespace SolidOps.Burgr.Core
             List<string> emptiedFolder = new List<string>();
             List<string> emptiedFrameworkFolder = new List<string>();
             Dictionary<string, string> deletedFileContent = new Dictionary<string, string>();
+            List<string> skippedFiles = new List<string>();
             Dictionary<string, string> folderProjectFiles = GetFolderProjectFiles(moduleGenerationResults);
 
             foreach (KeyValuePair<string, ModuleGenerationResult> moduleResult in moduleGenerationResults)
@@ -296,7 +307,7 @@ namespace SolidOps.Burgr.Core
                     // emptied once per generation, before its first file is written: a folder
                     // that does not exist yet counts as emptied, or the next file of the same
                     // folder would delete the ones just written
-                    if (result.EmptyFolder && !emptiedFolder.Contains(fileDirectory))
+                    if (result.EmptyFolder && !generatorSettings.Scaffold && !emptiedFolder.Contains(fileDirectory))
                     {
                         if (Directory.Exists(fileDirectory))
                         {
@@ -310,7 +321,7 @@ namespace SolidOps.Burgr.Core
                     }
 
                     // top level only: a subfolder may hold the framework files of another template folder
-                    if (result.IsFramework && !emptiedFrameworkFolder.Contains(fileDirectory))
+                    if (result.IsFramework && !generatorSettings.Scaffold && !emptiedFrameworkFolder.Contains(fileDirectory))
                     {
                         if (Directory.Exists(fileDirectory))
                         {
@@ -329,6 +340,24 @@ namespace SolidOps.Burgr.Core
                     }
 
                     var filePath = new FileInfo(fileResult.Key).FullName;
+
+                    if (generatorSettings.Scaffold)
+                    {
+                        if (!ShouldFileBeWritten(fileContent, result.DestinationLanguage))
+                        {
+                            continue;
+                        }
+                        if (File.Exists(filePath))
+                        {
+                            skippedFiles.Add(filePath);
+                            Console.WriteLine($"Skip existing file {filePath}");
+                            continue;
+                        }
+                        _ = Directory.CreateDirectory(new FileInfo(filePath).DirectoryName);
+                        File.WriteAllText(filePath, fileContent);
+                        Console.WriteLine($"Create file {filePath}");
+                        continue;
+                    }
 
                     if (!File.Exists(filePath) || File.ReadAllText(filePath) != fileContent)
                     {
@@ -364,6 +393,11 @@ namespace SolidOps.Burgr.Core
             foreach (var filePath in deletedFileContent)
             {
                 Console.WriteLine($"Delete generated file {filePath.Key}");
+            }
+
+            if (skippedFiles.Count > 0)
+            {
+                Console.WriteLine($"{skippedFiles.Count} existing file(s) skipped: scaffolding never rewrites a file, complete them by hand if the model changed.");
             }
         }
 

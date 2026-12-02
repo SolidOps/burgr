@@ -25,8 +25,11 @@ namespace SolidOps.Burgr.Core
         private static readonly string[] OptionNames =
         [
             "projectDir", "buildingDir", "dllFolderPath", "identityKeysType", "forcedPrefix",
-            "overrideDestination", "onlyOneDll", "templateSpecDirectory", "harness"
+            "overrideDestination", "onlyOneDll", "templateSpecDirectory", "harness", "scaffold"
         ];
+
+        // options written without a value: --scaffold stands for --scaffold=true
+        private static readonly string[] FlagNames = ["scaffold"];
 
         private static List<Assembly> referencedAssemblies = new List<Assembly>();
         public static int Launch(params string[] args)
@@ -214,9 +217,14 @@ namespace SolidOps.Burgr.Core
             templates ??= manifest?.Templates ?? throw new ArgumentException($"No Templates in burgr.json nor in the {TemplateManifest.FileName} of {templateSpecDirectory}");
             generatorTypeNames ??= manifest?.Generators ?? DefaultGenerators;
 
+            var scaffold = ScaffoldOption(args);
             var harnessArg = args.FirstOrDefault(a => a.StartsWith("/harness:", StringComparison.Ordinal));
             if (harnessArg != null)
             {
+                if (scaffold)
+                {
+                    throw new ArgumentException("--scaffold and --harness cannot be used together: the harness keeps AI agents out of generated files, and scaffolded files are not generated ones.");
+                }
                 var harnessTarget = Path.GetFullPath(harnessArg.Replace("/harness:", string.Empty), callerDirectory);
                 (manifest ?? new TemplateManifest()).InstallHarness(templateSpecDirectory, harnessTarget);
             }
@@ -302,6 +310,7 @@ namespace SolidOps.Burgr.Core
                 GeneratedFilePrefix = generatedFilePrefix,
                 GeneratedFileSuffix = generatedFileSuffix,
                 FrameworkFileSuffix = frameworkFileSuffix,
+                Scaffold = scaffold,
                 Tokens = manifest?.Tokens ?? new TemplateTokens(),
                 EnumType = manifest?.EnumType ?? new TemplateEnumType(),
                 ToRemoveAtGenerationIdentifier = toRemoveAtGenerationIdentifier,
@@ -330,6 +339,10 @@ namespace SolidOps.Burgr.Core
         {
             var normalized = args.Select(arg =>
             {
+                if (arg.StartsWith("--", StringComparison.Ordinal) && FlagNames.Contains(arg[2..], StringComparer.Ordinal))
+                {
+                    return "/" + arg[2..] + ":true";
+                }
                 var equals = arg.IndexOf('=');
                 return arg.StartsWith("--", StringComparison.Ordinal) && equals > 2
                     ? "/" + arg[2..equals] + ":" + arg[(equals + 1)..]
@@ -370,6 +383,18 @@ namespace SolidOps.Burgr.Core
         {
             var arg = args.FirstOrDefault(a => a.StartsWith("/templateSpecDirectory:", StringComparison.Ordinal));
             return arg == null ? null : Path.GetFullPath(arg.Replace("/templateSpecDirectory:", string.Empty), callerDirectory);
+        }
+
+        private static bool ScaffoldOption(string[] args)
+        {
+            var arg = args.FirstOrDefault(a => a.StartsWith("/scaffold:", StringComparison.Ordinal));
+            if (arg == null)
+            {
+                return false;
+            }
+            return bool.TryParse(arg.Replace("/scaffold:", string.Empty), out var scaffold)
+                ? scaffold
+                : throw new ArgumentException($"'{arg}': --scaffold takes no value, or true / false.");
         }
 
         // A specs directory missing or empty gets the starter model of the template set given on
