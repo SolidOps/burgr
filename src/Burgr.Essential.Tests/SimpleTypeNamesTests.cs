@@ -17,6 +17,7 @@ public class SimpleTypeNamesTests
               stock: int
               price: decimal
               available_from: datetime
+              opening_time: timespan?
         """;
 
     [TestMethod]
@@ -28,6 +29,7 @@ public class SimpleTypeNamesTests
         StringAssert.Contains(entity, "public String? Description { get; set; } = null;");
         StringAssert.Contains(entity, "public System.Int32 Stock { get; set; } = default(System.Int32);");
         StringAssert.Contains(entity, "public System.DateTime AvailableFrom { get; set; } = default(System.DateTime);");
+        StringAssert.Contains(entity, "public TimeSpan? OpeningTime { get; set; } = null;");
     }
 
     [TestMethod]
@@ -41,6 +43,7 @@ public class SimpleTypeNamesTests
         StringAssert.Contains(entity, "public decimal Price { get; set; } = default(decimal);");
         // no keyword: the full name, which needs no using
         StringAssert.Contains(entity, "public System.DateTime AvailableFrom { get; set; } = default(System.DateTime);");
+        StringAssert.Contains(entity, "public System.TimeSpan? OpeningTime { get; set; } = null;");
     }
 
     [TestMethod]

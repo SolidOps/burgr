@@ -1,0 +1,189 @@
+namespace SolidOps.Burgr.Essential.Tests;
+
+// Code kept or removed according to the model: "to remove if" conditions on the label, the
+// collections and the rules, and loops that write nothing.
+[TestClass]
+public class ModelConditionTests
+{
+    private const string Model = """
+        burgr-model-version: 1.0.0
+
+        aggregate_roots:
+          product:
+            properties:
+              name:
+                is_label: true
+              status: $status
+              moves: ->stock_move[]
+          stock_move:
+            properties:
+              quantity: int
+
+        enums:
+          status:
+            values:
+              Draft: 0
+              Published: 1
+        """;
+
+    private const string RulesModel = """
+        burgr-model-version: 1.0.0
+
+        aggregate_roots:
+          product:
+            properties:
+              name:
+            rules:
+              before_add:
+                - check_stock
+          stock_move:
+            properties:
+              quantity: int
+        """;
+
+    [TestMethod]
+    public void OnlyTheCodeMatchingTheLabelIsKept()
+    {
+        var (product, stockMove) = Generate("""
+            #region foreach MODEL[AG]
+            class CLASSNAME
+            #region to remove if NO_LABEL
+            ordered by _LABEL_
+            #endregion to remove if NO_LABEL
+            #region to remove if LABEL
+            ordered by Id
+            #endregion to remove if LABEL
+            #endregion foreach MODEL
+            """);
+
+        StringAssert.Contains(product, "ordered by Name");
+        Assert.IsFalse(product.Contains("ordered by Id"), product);
+        StringAssert.Contains(stockMove, "ordered by Id");
+        Assert.IsFalse(stockMove.Contains("ordered by _LABEL_") || stockMove.Contains("ordered by Name"), stockMove);
+    }
+
+    [TestMethod]
+    public void OnlyTheCodeMatchingTheCollectionsIsKept()
+    {
+        var (product, stockMove) = Generate("""
+            #region foreach MODEL[AG]
+            class CLASSNAME
+            #region to remove if NO_COLLECTION
+            loaded with its collections
+            #endregion to remove if NO_COLLECTION
+            #region to remove if COLLECTION
+            loaded alone
+            #endregion to remove if COLLECTION
+            #endregion foreach MODEL
+            """);
+
+        StringAssert.Contains(product, "loaded with its collections");
+        Assert.IsFalse(product.Contains("loaded alone"), product);
+        StringAssert.Contains(stockMove, "loaded alone");
+        Assert.IsFalse(stockMove.Contains("loaded with its collections"), stockMove);
+    }
+
+    [TestMethod]
+    public void OnlyTheCodeMatchingTheRulesIsKept()
+    {
+        var (product, stockMove) = Generate("""
+            #region foreach MODEL[AG]
+            #region to remove if NO_RULE
+            partial class CLASSNAME
+            #endregion to remove if NO_RULE
+            #region to remove if RULE
+            class CLASSNAME
+            #endregion to remove if RULE
+            #endregion foreach MODEL
+            """, RulesModel);
+
+        StringAssert.Contains(product, "partial class Product");
+        Assert.AreEqual(1, product.Split("class Product").Length - 1, product);
+        StringAssert.Contains(stockMove, "class StockMove");
+        Assert.IsFalse(stockMove.Contains("partial"), stockMove);
+    }
+
+    [TestMethod]
+    public void ARemovedRegionLeavesTheSameCodeElsewhere()
+    {
+        var (_, stockMove) = Generate("""
+            #region foreach MODEL[AG]
+            class CLASSNAME
+            #region to remove if NO_LABEL
+            load();
+            #endregion to remove if NO_LABEL
+            load();
+            #endregion foreach MODEL
+            """);
+
+        StringAssert.Contains(stockMove, "load();");
+    }
+
+    [TestMethod]
+    public void AnIndentedLoopWritingNothingLeavesNoBlankLine()
+    {
+        var (product, stockMove) = Generate("""
+            #region foreach MODEL[AG]
+            class CLASSNAME
+            {
+                int Id;
+                #region foreach PROPERTY[E][NO][NAR]
+                _ENUMTYPE_ _PROPERTYNAME_;
+            #endregion foreach PROPERTY
+            }
+            #endregion foreach MODEL
+            """);
+
+        StringAssert.Contains(product, "    int Id;\r\n    Status Status;\r\n}");
+        StringAssert.Contains(stockMove, "    int Id;\r\n}");
+    }
+
+    [TestMethod]
+    public void AUsingWrittenByEachIterationOfALoopIsKeptOnce()
+    {
+        var (product, _) = Generate("""
+            #region foreach MODEL[AG]
+            #region foreach PROPERTY[NO][NAR]
+            using Shop.Things;
+            #endregion foreach PROPERTY
+            class CLASSNAME
+            #endregion foreach MODEL
+            """);
+
+        Assert.AreEqual(1, product.Split("using Shop.Things;").Length - 1, product);
+    }
+
+    private static (string Product, string StockMove) Generate(string template, string model = Model)
+    {
+        string product = null!;
+        string stockMove = null!;
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var templates = FrameworkFileTests.CopyMiniTemplates(work);
+            var manifest = Path.Combine(templates, "burgr-templates.json");
+            File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("\"calculated_properties\"", "\"calculated_properties\", \"rules\""));
+            File.WriteAllText(Path.Combine(templates, "Domain", "Condition.cs.tpl"), template);
+            File.AppendAllText(Path.Combine(templates, "Domain", "burgr.yaml"), """
+
+                  condition:
+                    source: Condition.cs.tpl
+                    file_suffix: Condition.cs
+                    destination_suffix: Domain
+                    destination_language: CS
+                    is_generate_per_model_description: true
+
+                """);
+            var specs = Path.Combine(work, "specs");
+            Directory.CreateDirectory(specs);
+            File.WriteAllText(Path.Combine(specs, "burgr.json"), FrameworkFileTests.MinimalConfig);
+            File.WriteAllText(Path.Combine(specs, "model.yaml"), model);
+
+            DeterminismTests.RunBurgr(specs, "--scaffold", "--templateSpecDirectory=" + templates);
+
+            var domain = Path.Combine(work, "output", "Shop", "Domain");
+            product = File.ReadAllText(Path.Combine(domain, "ProductCondition.cs"));
+            stockMove = File.ReadAllText(Path.Combine(domain, "StockMoveCondition.cs"));
+        });
+        return (product, stockMove);
+    }
+}

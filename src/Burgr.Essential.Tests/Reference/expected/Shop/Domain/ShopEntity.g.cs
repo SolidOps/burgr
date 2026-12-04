@@ -23,6 +23,8 @@ namespace Acme.Shop.Domain
 
         public System.DateTime AvailableFrom { get; set; } = default(System.DateTime);
 
+        public TimeSpan? OpeningTime { get; set; } = null;
+
         public System.Guid SupplierReference { get; set; } = default(System.Guid);
 
         // Property [S][NO][PRO]

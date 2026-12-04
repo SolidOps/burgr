@@ -23,6 +23,9 @@ namespace SolidOps.Burgr.Core.Template
             set;
         }
 
+        // file_name of burgr.yaml: FileSuffix is the whole file name, the module name is not added
+        public bool IsWholeFileName { get; set; }
+
         public string DestinationPath { get; set; }
 
         public string OverrideDestinationFolder { get; set; }

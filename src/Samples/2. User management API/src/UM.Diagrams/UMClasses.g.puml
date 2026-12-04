@@ -41,7 +41,6 @@ class Preferences {
 
 }
 class UserRight {
-
 }
 ' Property [M][NO][NAR][AG][EN][NN]
 UserRight --> "1" Right : right
@@ -69,7 +68,7 @@ Invite --> "1" User : creator
 ' Enum 
 enum InviteStatus {
     Sent = 0,
-Used = 1,
-Declined = 2
+    Used = 1,
+    Declined = 2
 }
 @enduml

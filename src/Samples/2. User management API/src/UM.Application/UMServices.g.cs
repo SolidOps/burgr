@@ -80,7 +80,6 @@ public partial class UserService(
             return Error.Invalid(errors);
         }
         input.ApplyTo(aggregate);
-
         if (await UnitOfWork.SaveChangesAsync(cancellationToken) is { } error)
         {
             return error;
@@ -96,7 +95,6 @@ public partial class UserService(
         {
             return Error.NotFound();
         }
-
         Repository.Remove(aggregate);
         if (await UnitOfWork.SaveChangesAsync(cancellationToken) is { } error)
         {
@@ -116,20 +114,17 @@ public partial class UserService(
     private async Task<Dictionary<string, string[]>> ValidateAsync(UserInput input, CancellationToken cancellationToken)
     {
         var errors = input.Validate();
-
         return errors;
     }
 }
 public partial class InviteService(
     Domain.IInviteRepository repository,
-
     IUnitOfWork unitOfWork,
     IEventPublisher events,
     ICurrentUser currentUser,
     IServiceProvider serviceProvider)
 {
     protected Domain.IInviteRepository Repository { get; } = repository;
-
     protected IUnitOfWork UnitOfWork { get; } = unitOfWork;
     protected IEventPublisher Events { get; } = events;
     protected ICurrentUser CurrentUser { get; } = currentUser;
@@ -162,7 +157,6 @@ public partial class InviteService(
         }
         var aggregate = new Domain.Invite();
         input.ApplyTo(aggregate);
-
         Repository.Add(aggregate);
         if (await UnitOfWork.SaveChangesAsync(cancellationToken) is { } error)
         {

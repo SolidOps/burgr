@@ -130,7 +130,7 @@ public class JSConversionService : BaseConversionService
                 ? "string"
                 : type == typeof(bool)
                                 ? "boolean"
-                                : type == typeof(DateTime)
+                                : type == typeof(DateTime) || type == typeof(TimeSpan)
                                                 ? "string"
                                                 : type == typeof(byte)
                                                                 ? "string"

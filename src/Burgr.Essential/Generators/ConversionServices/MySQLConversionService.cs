@@ -84,6 +84,8 @@ public class MySQLConversionService : BaseConversionService
                                                                                                                 ? "decimal(20,6)"
                                                                                                                 : simpleType == typeof(DateTime)
                                                                                                                                 ? "datetime"
+                                                                                                                                : simpleType == typeof(TimeSpan)
+                                                                                                                                ? "time"
                                                                                                                                 : simpleType == typeof(bool)
                                                                                                                                                 ? "tinyint(1)"
                                                                                                                                                 : simpleType == typeof(byte[])

@@ -152,6 +152,27 @@ namespace SolidOps.Burgr.Core
             return lst;
         }
 
+        // Empties each region of the identifier where it stands, markers kept: the same code
+        // elsewhere in the content is not touched.
+        public static string RemoveRegions(string content, string identifier)
+        {
+            var (startSequence, endSequence) = GetLoopIdentifiers(identifier);
+            int index = content.IndexOf(startSequence, StringComparison.Ordinal);
+            while (index >= 0)
+            {
+                int innerStart = index + startSequence.Length;
+                int endIndex = content.IndexOf(endSequence, innerStart, StringComparison.Ordinal);
+                if (endIndex < 0)
+                {
+                    break;
+                }
+                int innerEnd = content[innerStart..endIndex].EndsWith("//", StringComparison.Ordinal) ? endIndex - 2 : endIndex;
+                content = content[..innerStart] + SingleNewLine + content[innerEnd..];
+                index = content.IndexOf(startSequence, innerStart + SingleNewLine.Length, StringComparison.Ordinal);
+            }
+            return content;
+        }
+
         public static string ReplaceContent(string generatedContent, FinalGenerationResult generationResult, string destinationLanguage)
         {
             if (generationResult.FinalContent.Trim() != string.Empty)

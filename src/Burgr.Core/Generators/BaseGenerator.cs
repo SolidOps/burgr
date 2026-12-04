@@ -102,6 +102,10 @@ namespace SolidOps.Burgr.Core.Generators
                             subResult += childResult;
                         }
                         subResult = childGenerator.AfterGenerate(subResult, childTemplate);
+                        if (string.IsNullOrWhiteSpace(subResult))
+                        {
+                            content = RemoveIndentationBefore(content, childTemplate.Content);
+                        }
                         content = content.Replace(childTemplate.Content, subResult + Utilities.SingleNewLine);
                     }
                 }
@@ -110,6 +114,26 @@ namespace SolidOps.Burgr.Core.Generators
             }
 
             return string.Empty;
+        }
+
+        // A loop that writes nothing takes away the indentation of its region line, which
+        // would otherwise stay as a line of whitespace, kept as a blank line.
+        private static string RemoveIndentationBefore(string content, string region)
+        {
+            int index = content.IndexOf(region, StringComparison.Ordinal);
+            while (index >= 0)
+            {
+                int lineStart = index == 0 ? 0 : content.LastIndexOf('\n', index - 1) + 1;
+                string marker = content[lineStart..index];
+                string indentation = marker[..(marker.Length - marker.TrimStart(' ', '\t').Length)];
+                if (indentation.Length > 0 && marker[indentation.Length..].StartsWith(GeneratorOptions.Tags.StartLoopKeyword, StringComparison.Ordinal))
+                {
+                    content = content.Remove(lineStart, indentation.Length);
+                    index -= indentation.Length;
+                }
+                index = content.IndexOf(region, index + region.Length, StringComparison.Ordinal);
+            }
+            return content;
         }
 
         public virtual string Clean(string content, ModelDescriptor model, TemplateDescriptor template)

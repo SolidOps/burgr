@@ -59,7 +59,6 @@ public sealed partial class UserDto
 public sealed partial class UserRightDto
 {
     public Guid Id { get; set; }
-
     // Property [M][NO][NAR][AG][EN][PUO]
     public Guid RightId { get; set; }
 
@@ -68,7 +67,6 @@ public sealed partial class UserRightDto
     public static UserRightDto From(Domain.UserRight entity) => new()
     {
         Id = entity.Id,
-
         // Property [M][NO][NAR][AG][EN][PUO]
         RightId = entity.RightId,
 
@@ -347,7 +345,6 @@ public sealed partial class UserRightInput
 {
     /// <summary>The child to update; null for a new child.</summary>
     public Guid? Id { get; set; }
-
     // Property [M][NO][NAR][EN][PUO][NRO]
     public Guid RightId { get; set; }
 
@@ -355,14 +352,12 @@ public sealed partial class UserRightInput
     public Dictionary<string, string[]> Validate()
     {
         var errors = new Dictionary<string, string[]>();
-
         OnValidating(errors);
         return errors;
     }
     partial void OnValidating(Dictionary<string, string[]> errors);
     public void ApplyTo(Domain.UserRight entity)
     {
-
         // Property [M][NO][NAR][EN][PUO][NRO]
         entity.RightId = RightId;
 

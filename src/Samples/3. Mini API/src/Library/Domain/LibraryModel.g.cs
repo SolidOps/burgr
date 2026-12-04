@@ -6,8 +6,8 @@ namespace Acme.Library.Domain;
 public enum BookStatus
 {
     Draft = 0,
-Published = 1,
-OutOfPrint = 2
+    Published = 1,
+    OutOfPrint = 2
 }
 // Object [AG]
 public partial class Author

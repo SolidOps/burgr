@@ -55,7 +55,6 @@ public partial class UMDbContext(DbContextOptions<UMDbContext> options) : DbCont
         modelBuilder.Entity<Domain.UserRight>(builder =>
         {
             builder.HasKey(x => x.Id);
-
             // MultipleUniqueQueryableProperty 
             builder.HasIndex(entity => new { entity.UserId, entity.RightId }).IsUnique();
 
@@ -88,7 +87,6 @@ public partial class UMDbContext(DbContextOptions<UMDbContext> options) : DbCont
             builder.Property(x => x.CreatorMessage).HasMaxLength(255);
 
             // Property [S][NO][NAR]
-
             // Property [E][NO][NAR]
             builder.Property(x => x.Status).HasConversion<string>();
 

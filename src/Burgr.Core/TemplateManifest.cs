@@ -22,6 +22,9 @@ namespace SolidOps.Burgr.Core
         // "FullName" (System.String, by default) or "Keyword" (string): how burgr writes the C#
         // type of a simple property
         public string SimpleTypeNames { get; set; }
+        // SQL Server column types written by _SQLTYPE_ in place of the defaults, by YAML type name
+        // or "enum": { "datetime": "DATETIME", "string": "VARCHAR({size})" }
+        public Dictionary<string, string> SqlTypes { get; set; }
 
         public SimpleTypeNames GetSimpleTypeNames()
         {

@@ -53,9 +53,15 @@ public class YamlTemplateDescriptionBuilder
             foreach (var source_template in yamlContent.source_templates)
             {
                 string fileContent = Utilities.NormalizeNewLines(File.ReadAllText(Path.Combine(templateDirectory, source_template.Value.source)));
+                if (source_template.Value.file_name != null
+                    && (source_template.Value.file_suffix != null || source_template.Value.is_generate_per_model_description || source_template.Value.file_kind == FileKindFramework))
+                {
+                    throw new InvalidOperationException($"file_name of '{source_template.Key}' in {Path.Combine(templateDirectory, "burgr.yaml")} names a file per module: not with file_suffix, is_generate_per_model_description or file_kind framework");
+                }
                 var sourceTemplate = new Core.Template.SourceTemplate(fileContent)
                 {
-                    FileSuffix = source_template.Value.file_suffix,
+                    FileSuffix = source_template.Value.file_name ?? source_template.Value.file_suffix,
+                    IsWholeFileName = source_template.Value.file_name != null,
                     DestinationPath = source_template.Value.destination_path ?? GeneratorOptions.BuildingDirectory,
                     OverrideDestinationFolder = overrideDestination,
                     DestinationSuffix = source_template.Value.destination_suffix,

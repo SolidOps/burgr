@@ -117,7 +117,7 @@ public class PUMLConversionService : BaseConversionService
             return "boolean";
         }
 
-        if (type == typeof(DateTime))
+        if (type == typeof(DateTime) || type == typeof(TimeSpan))
         {
             return "string";
         }

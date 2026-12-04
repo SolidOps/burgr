@@ -10,6 +10,7 @@ class Product {
   weight : number
   isFeatured : boolean
   availableFrom : string
+  openingTime : string
   supplierReference : string
 }
 class Category {

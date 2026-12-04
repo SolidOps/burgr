@@ -8,7 +8,6 @@ public partial class LocalUserRepository(UMDbContext db) : EfRepository<Domain.L
     protected override IQueryable<Domain.LocalUser> WithDetails(IQueryable<Domain.LocalUser> query)
     {
         return query
-
             ;
     }
 }
@@ -28,7 +27,6 @@ public partial class InviteRepository(UMDbContext db) : EfRepository<Domain.Invi
     protected override IQueryable<Domain.Invite> WithDetails(IQueryable<Domain.Invite> query)
     {
         return query
-
             ;
     }
 }

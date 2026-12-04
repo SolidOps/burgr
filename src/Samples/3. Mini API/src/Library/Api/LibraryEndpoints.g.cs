@@ -112,7 +112,6 @@ public static partial class LibraryEndpoints
     private static async Task<Dictionary<string, string[]>> ValidateAuthorAsync(AuthorInput input, LibraryDbContext db, CancellationToken cancellationToken)
     {
         var errors = input.Validate();
-
         return errors;
     }
 
@@ -128,7 +127,6 @@ public static partial class LibraryEndpoints
         group.MapGet("/{id}", async Task<Results<Ok<BookDto>, NotFound>> (Guid id, LibraryDbContext db, CancellationToken cancellationToken) =>
         {
             var entity = await db.Books.AsNoTracking()
-
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
             return entity is null ? TypedResults.NotFound() : TypedResults.Ok(BookDto.From(entity));
         });

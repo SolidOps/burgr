@@ -129,12 +129,10 @@ public partial interface ITokenValidationService
 }
 // the methods of ITokenValidationService are written by hand in another part of this class
 public partial class TokenValidationService(
-
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IServiceProvider serviceProvider) : ITokenValidationService
 {
-
     protected IUnitOfWork UnitOfWork { get; } = unitOfWork;
     protected ICurrentUser CurrentUser { get; } = currentUser;
     /// <summary>The services this class needs besides the repositories of its model dependencies.</summary>

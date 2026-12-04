@@ -8,15 +8,12 @@ namespace SolidOps.UM.Application;
 /// <summary>The factories of LocalUser declared by the model; a new object is not saved by its factory.</summary>
 public partial interface ILocalUserFactory
 {
-
 }
 // the methods of ILocalUserFactory are written by hand in another part of this class
 public partial class LocalUserFactory(
-
     IUnitOfWork unitOfWork,
     IServiceProvider serviceProvider) : ILocalUserFactory
 {
-
     protected IUnitOfWork UnitOfWork { get; } = unitOfWork;
     /// <summary>The services this class needs besides the repositories of its model dependencies.</summary>
     protected IServiceProvider Services { get; } = serviceProvider;
@@ -46,15 +43,12 @@ public partial class UserFactory(
 /// <summary>The factories of UserRight declared by the model; a new object is not saved by its factory.</summary>
 public partial interface IUserRightFactory
 {
-
 }
 // the methods of IUserRightFactory are written by hand in another part of this class
 public partial class UserRightFactory(
-
     IUnitOfWork unitOfWork,
     IServiceProvider serviceProvider) : IUserRightFactory
 {
-
     protected IUnitOfWork UnitOfWork { get; } = unitOfWork;
     /// <summary>The services this class needs besides the repositories of its model dependencies.</summary>
     protected IServiceProvider Services { get; } = serviceProvider;
@@ -62,15 +56,12 @@ public partial class UserRightFactory(
 /// <summary>The factories of Right declared by the model; a new object is not saved by its factory.</summary>
 public partial interface IRightFactory
 {
-
 }
 // the methods of IRightFactory are written by hand in another part of this class
 public partial class RightFactory(
-
     IUnitOfWork unitOfWork,
     IServiceProvider serviceProvider) : IRightFactory
 {
-
     protected IUnitOfWork UnitOfWork { get; } = unitOfWork;
     /// <summary>The services this class needs besides the repositories of its model dependencies.</summary>
     protected IServiceProvider Services { get; } = serviceProvider;
@@ -78,15 +69,12 @@ public partial class RightFactory(
 /// <summary>The factories of Invite declared by the model; a new object is not saved by its factory.</summary>
 public partial interface IInviteFactory
 {
-
 }
 // the methods of IInviteFactory are written by hand in another part of this class
 public partial class InviteFactory(
-
     IUnitOfWork unitOfWork,
     IServiceProvider serviceProvider) : IInviteFactory
 {
-
     protected IUnitOfWork UnitOfWork { get; } = unitOfWork;
     /// <summary>The services this class needs besides the repositories of its model dependencies.</summary>
     protected IServiceProvider Services { get; } = serviceProvider;

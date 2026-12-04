@@ -10,6 +10,7 @@ CREATE TABLE product (
     Weight VARCHAR(FIELDSIZE),
     IsFeatured VARCHAR(FIELDSIZE),
     AvailableFrom VARCHAR(FIELDSIZE),
+    OpeningTime VARCHAR(FIELDSIZE),
     SupplierReference VARCHAR(FIELDSIZE),
 -- Property [M][R][NO][NAR]
     Category_id CHAR(36),

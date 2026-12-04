@@ -323,6 +323,7 @@ namespace SolidOps.Burgr.Core
                 Tokens = manifest?.Tokens ?? new TemplateTokens(),
                 EnumType = manifest?.EnumType ?? new TemplateEnumType(),
                 SimpleTypeNames = manifest?.GetSimpleTypeNames() ?? SimpleTypeNames.FullName,
+                SqlTypes = manifest?.SqlTypes ?? new(),
                 ToRemoveAtGenerationIdentifier = toRemoveAtGenerationIdentifier,
                 ToRemoveIfNoAPIIdentifier = toRemoveIfNoAPIIdentifier
             };

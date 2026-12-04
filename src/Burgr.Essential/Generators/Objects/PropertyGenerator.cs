@@ -1,6 +1,7 @@
 ﻿using SolidOps.Burgr.Core;
 using SolidOps.Burgr.Core.Descriptors;
 using SolidOps.Burgr.Core.Generators;
+using SolidOps.Burgr.Essential.Generators.ConversionServices;
 using System.Text.RegularExpressions;
 
 namespace SolidOps.Burgr.Essential.Generators.Objects;
@@ -8,6 +9,7 @@ namespace SolidOps.Burgr.Essential.Generators.Objects;
 public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
 {
     public static string Name = "Property";
+    private const string SqlTypeToken = "_SQLTYPE_";
     public override string DescriptorType => Name;
 
     public List<string> KnownSuffixes { get; set; } = new() { "Data", "Aggregate", "Entity", "DTO", "Model", "" };
@@ -293,6 +295,14 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
         string language = template.DestinationLanguage;
 
         bool templateNullable = template.Is("NullableOnly") || !template.Is("NonNullableOnly");
+
+        if ((model.Get("PropertyType") == "Simple" && template.Is("Simple")) || (model.Get("PropertyType") == "Enum" && template.Is("Enum")))
+        {
+            if (result.Contains(SqlTypeToken, StringComparison.Ordinal))
+            {
+                result = result.Replace(SqlTypeToken, SqlServerTypes.Get(model));
+            }
+        }
 
         if (model.Get("PropertyType") == "Simple" && template.Is("Simple"))
         {

@@ -34,6 +34,7 @@ public abstract class BaseConversionService : IConversionService
         { typeof(string), "string" },
         { typeof(void), "void" },
         { typeof(DateTime), "datetime" },
+        { typeof(TimeSpan), "timespan" },
         { typeof(Guid), "guid" }
     };
 
@@ -81,6 +82,7 @@ public abstract class BaseConversionService : IConversionService
         { "string" , typeof(string) },
         { "void" , typeof(void) },
         { "datetime" , typeof(DateTime) },
+        { "timespan" , typeof(TimeSpan) },
         { "guid" , typeof(Guid) }
     };
 
@@ -404,7 +406,7 @@ public abstract class BaseConversionService : IConversionService
                 {
                     if (model.Is("Null"))
                     {
-                        return tmp.Replace("System.", "") + "?";
+                        return (GeneratorOptions.SimpleTypeNames == SimpleTypeNames.Keyword ? tmp : tmp.Replace("System.", "")) + "?";
                     }
                 }
                 return tmp;

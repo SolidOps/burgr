@@ -13,6 +13,9 @@ public class SourceTemplate
 
     public string file_suffix { get; set; }
 
+    // in place of file_suffix, for a file per module: its whole name, without the module name
+    public string file_name { get; set; }
+
     public string destination_path { get; set; }
 
     public string override_destination_folder { get; set; }

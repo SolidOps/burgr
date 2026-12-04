@@ -97,60 +97,51 @@ public class ObjectGenerator : BaseBurgrGenerator, IGenerator
 
         if (model.Is("PrivateId"))
         {
-            foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(ObjectTemplateParser.TOREMOVEIFPRIVATEID)))
-            {
-                result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-            }
+            result = Utilities.RemoveRegions(result, ObjectTemplateParser.TOREMOVEIFPRIVATEID);
         }
 
         if (model.Is("ComposedId"))
         {
-            foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(ObjectTemplateParser.TOREMOVEIFCOMPOSEDID)))
-            {
-                result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-            }
+            result = Utilities.RemoveRegions(result, ObjectTemplateParser.TOREMOVEIFCOMPOSEDID);
         }
         else
         {
-            foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(ObjectTemplateParser.TOREMOVEIFNOTCOMPOSEDID)))
-            {
-                result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-            }
+            result = Utilities.RemoveRegions(result, ObjectTemplateParser.TOREMOVEIFNOTCOMPOSEDID);
         }
 
         if (!model.Is("ExplicitIdColumnName"))
         {
-            foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(ObjectTemplateParser.TOREMOVEIFNOIDCOLUMNNAME)))
-            {
-                result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-            }
+            result = Utilities.RemoveRegions(result, ObjectTemplateParser.TOREMOVEIFNOIDCOLUMNNAME);
         }
 
-        foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(GeneratorOptions.ZeroIsNoReference
+        result = Utilities.RemoveRegions(result, GeneratorOptions.ZeroIsNoReference
             ? ObjectTemplateParser.TOREMOVEIFZEROISNOREFERENCE
-            : ObjectTemplateParser.TOREMOVEIFNOTZEROISNOREFERENCE)))
-        {
-            result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-        }
+            : ObjectTemplateParser.TOREMOVEIFNOTZEROISNOREFERENCE);
 
         if (model.Get("Label") != null)
         {
             result = result.Replace("_LABEL_", ConversionHelper.ConvertToPascalCase(model.Get("Label")));
+            result = Utilities.RemoveRegions(result, ObjectTemplateParser.TOREMOVEIFLABEL);
         }
         else
         {
-            foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(ObjectTemplateParser.TOREMOVEIFNOLABEL)))
-            {
-                result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-            }
+            result = Utilities.RemoveRegions(result, ObjectTemplateParser.TOREMOVEIFNOLABEL);
         }
+
+        bool hasCollection = model.GetChildren(PropertyGenerator.Name)
+            .Any(p => p.Get("SpecialType") == SpecialType.Navigation.ToString() && p.Is("List"));
+        result = Utilities.RemoveRegions(result, hasCollection
+            ? ObjectTemplateParser.TOREMOVEIFCOLLECTION
+            : ObjectTemplateParser.TOREMOVEIFNOCOLLECTION);
+
+        bool hasRule = model.GetChildren(RuleGenerator.Name).Any();
+        result = Utilities.RemoveRegions(result, hasRule
+            ? ObjectTemplateParser.TOREMOVEIFRULE
+            : ObjectTemplateParser.TOREMOVEIFNORULE);
 
         if (!model.Is("TrackingChanges"))
         {
-            foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(ObjectTemplateParser.TOREMOVEIFNOCHANGETRACKING)))
-            {
-                result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-            }
+            result = Utilities.RemoveRegions(result, ObjectTemplateParser.TOREMOVEIFNOCHANGETRACKING);
         }
         else
         {
@@ -242,10 +233,7 @@ public class ObjectGenerator : BaseBurgrGenerator, IGenerator
     {
         if (definition == null)
         {
-            foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(identifier)))
-            {
-                result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-            }
+            result = Utilities.RemoveRegions(result, identifier);
         }
         else
         {
@@ -314,10 +302,7 @@ public class ObjectGenerator : BaseBurgrGenerator, IGenerator
     {
         if (definition == null)
         {
-            foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(identifier)))
-            {
-                result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-            }
+            result = Utilities.RemoveRegions(result, identifier);
         }
         else
         {
@@ -331,10 +316,7 @@ public class ObjectGenerator : BaseBurgrGenerator, IGenerator
     {
         if (definition == null)
         {
-            foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(identifier)))
-            {
-                result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-            }
+            result = Utilities.RemoveRegions(result, identifier);
         }
         else
         {
@@ -347,10 +329,7 @@ public class ObjectGenerator : BaseBurgrGenerator, IGenerator
     {
         if (definition == null)
         {
-            foreach (string removeTemplate in Utilities.GetInnerTemplates(result, Utilities.GetLoopIdentifiers(toRemoveIfNotEvent)))
-            {
-                result = result.Replace(removeTemplate, Utilities.SingleNewLine);
-            }
+            result = Utilities.RemoveRegions(result, toRemoveIfNotEvent);
         }
         else
         {
@@ -392,6 +371,11 @@ public class ObjectTemplateParser : ITemplateParser
     public const string TOREMOVEIFNOREMOVEEVENT = "to remove if NO_REMOVE_EVENT";
 
     public const string TOREMOVEIFNOLABEL = "to remove if NO_LABEL";
+    public const string TOREMOVEIFLABEL = "to remove if LABEL";
+    public const string TOREMOVEIFNOCOLLECTION = "to remove if NO_COLLECTION";
+    public const string TOREMOVEIFCOLLECTION = "to remove if COLLECTION";
+    public const string TOREMOVEIFNORULE = "to remove if NO_RULE";
+    public const string TOREMOVEIFRULE = "to remove if RULE";
 
     public const string TOREMOVEIFNOCHANGETRACKING = "to remove if NO_CHANGE_TRACKING";
 
@@ -418,6 +402,11 @@ public class ObjectTemplateParser : ITemplateParser
         TOREMOVEIFNOTLISTVIEW,
         TOREMOVEIFNOTDETAILSVIEW,
         TOREMOVEIFNOLABEL,
+        TOREMOVEIFLABEL,
+        TOREMOVEIFNOCOLLECTION,
+        TOREMOVEIFCOLLECTION,
+        TOREMOVEIFNORULE,
+        TOREMOVEIFRULE,
         TOREMOVEIFNOCHANGETRACKING
     };
 

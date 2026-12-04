@@ -151,15 +151,19 @@ namespace SolidOps.Burgr.Core
 
         public FileGenerationResult GetFileGenerationResult(SourceTemplate sourceTemplate, string moduleName, ModuleGenerationResult moduleGenerationResult, ModelDescriptor descriptor)
         {
-            string fileName = Utilities.GetFileName(moduleName, sourceTemplate.FileSuffix, sourceTemplate.PathStyle, generatorSettings.GeneratedFilePrefix, generatorSettings.GeneratedFileSuffix);
+            string shortModule = moduleName.Split(".").Last();
+            TemplateTokens tokens = generatorSettings.Tokens ?? new TemplateTokens();
+            string fileSuffix = tokens.Replace(sourceTemplate.FileSuffix, moduleName, shortModule, TextHelper.GenerateSlug(shortModule));
+            string destinationSuffix = tokens.Replace(sourceTemplate.DestinationSuffix, moduleName, shortModule, TextHelper.GenerateSlug(shortModule));
+            string fileName = Utilities.GetFileName(moduleName, fileSuffix, sourceTemplate.PathStyle, generatorSettings.GeneratedFilePrefix, generatorSettings.GeneratedFileSuffix);
             if (sourceTemplate.IsFramework)
             {
-                fileName = Utilities.GetFileName(string.Empty, sourceTemplate.FileSuffix, null, generatorSettings.GeneratedFilePrefix, generatorSettings.FrameworkFileSuffix);
+                fileName = Utilities.GetFileName(string.Empty, fileSuffix, null, generatorSettings.GeneratedFilePrefix, generatorSettings.FrameworkFileSuffix);
             }
-            else if (sourceTemplate.IsGereratePerModelDescription && sourceTemplate.FileSuffix.Contains("CLASSNAME", StringComparison.Ordinal))
+            else if (sourceTemplate.IsGereratePerModelDescription && fileSuffix.Contains("CLASSNAME", StringComparison.Ordinal))
             {
                 // the file_suffix places the class name itself: CLASSNAME/CLASSNAMEVM.cs, _CLASSNAMES_.sql
-                string filePattern = sourceTemplate.FileSuffix
+                string filePattern = fileSuffix
                     .Replace("_CLASSNAMES_", TextHelper.ConvertToPascalCase(descriptor.PluralName), StringComparison.Ordinal)
                     .Replace("CLASSNAME", TextHelper.ConvertToPascalCase(descriptor.Name), StringComparison.Ordinal);
                 fileName = Utilities.GetFileName(string.Empty, filePattern, sourceTemplate.PathStyle, generatorSettings.GeneratedFilePrefix, generatorSettings.GeneratedFileSuffix);
@@ -168,7 +172,11 @@ namespace SolidOps.Burgr.Core
             {
                 // a C# file takes the name of its class
                 string modelName = sourceTemplate.DestinationLanguage == "CS" ? TextHelper.ConvertToPascalCase(descriptor.Name) : descriptor.Name;
-                fileName = Utilities.GetFileName(modelName, sourceTemplate.FileSuffix, sourceTemplate.PathStyle, generatorSettings.GeneratedFilePrefix, generatorSettings.GeneratedFileSuffix);
+                fileName = Utilities.GetFileName(modelName, fileSuffix, sourceTemplate.PathStyle, generatorSettings.GeneratedFilePrefix, generatorSettings.GeneratedFileSuffix);
+            }
+            else if (sourceTemplate.IsWholeFileName)
+            {
+                fileName = Utilities.GetFileName(string.Empty, fileSuffix, sourceTemplate.PathStyle, generatorSettings.GeneratedFilePrefix, generatorSettings.GeneratedFileSuffix);
             }
 
             string destinationFolder = sourceTemplate.DestinationPath;
@@ -202,16 +210,16 @@ namespace SolidOps.Burgr.Core
                 }
                 finalModuleName = currentModuleName;
                 List<string> paths = new() { modulePath };
-                paths.AddRange(sourceTemplate.DestinationSuffix.Split("|"));
+                paths.AddRange(destinationSuffix.Split("|"));
                 destinationFolder = Utilities.CombinePath(paths.ToArray());
             }
             else
             {
-                if (sourceTemplate.DestinationSuffix.Contains("|"))
+                if (destinationSuffix.Contains("|"))
                 {
-                    var parts = sourceTemplate.DestinationSuffix.Split("|");
+                    var parts = destinationSuffix.Split("|");
                     finalModuleName = currentModuleName + "." + parts[0];
-                    var subPath = sourceTemplate.DestinationSuffix.Substring(parts[0].Length + 1);
+                    var subPath = destinationSuffix.Substring(parts[0].Length + 1);
                     List<string> paths = new() { finalModuleName };
                     paths.AddRange(subPath.Split("|"));
                     modulePath = Utilities.CombinePath(destinationFolder, finalModuleName);
@@ -220,7 +228,7 @@ namespace SolidOps.Burgr.Core
                 else
                 {
                     List<string> paths = new() { currentModuleName };
-                    paths.Add(sourceTemplate.DestinationSuffix);
+                    paths.Add(destinationSuffix);
                     finalModuleName = string.Join(".", paths);
                     destinationFolder = Utilities.CombinePath(destinationFolder, finalModuleName);
                     modulePath = destinationFolder;

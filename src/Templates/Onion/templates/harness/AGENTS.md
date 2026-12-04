@@ -126,7 +126,7 @@ events:
 ```
 
 - Names are snake_case in the model, PascalCase in C#.
-- Scalar types: `string`, `int`, `long`, `decimal`, `double`, `bool`, `datetime`, `guid`;
+- Scalar types: `string`, `int`, `long`, `decimal`, `double`, `bool`, `datetime`, `timespan`, `guid`;
   `?` makes a property nullable; `$name` is an enum; a property without a type is a `string`.
 - References: `name: other` (a foreign key `OtherId` and a navigation); `->x[]` a
   navigation to the objects referencing this one; `~>x[]` the same, synchronized.

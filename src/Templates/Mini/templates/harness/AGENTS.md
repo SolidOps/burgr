@@ -72,7 +72,7 @@ enums:
 ```
 
 - Names are snake_case in the model, PascalCase in C# (`is_available` → `IsAvailable`).
-- Scalar types: `string`, `int`, `long`, `decimal`, `double`, `bool`, `datetime`, `guid`;
+- Scalar types: `string`, `int`, `long`, `decimal`, `double`, `bool`, `datetime`, `timespan`, `guid`;
   `?` makes a property nullable. A property without a type is a `string`.
 - Property options: `field_size` (default 255 for strings), `is_unique`, `is_private`
   (kept out of the DTOs), `is_readonly` (kept out of the inputs).

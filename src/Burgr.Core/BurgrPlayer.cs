@@ -47,6 +47,8 @@ namespace SolidOps.Burgr.Core
 
         public SimpleTypeNames SimpleTypeNames { get; set; }
 
+        public Dictionary<string, string> SqlTypes { get; set; } = new();
+
         public string ToRemoveAtGenerationIdentifier { get; set; } = "to remove at generation";
         public string ToRemoveIfNoAPIIdentifier { get; set; } = "to remove if NO_API";
 
@@ -108,6 +110,7 @@ namespace SolidOps.Burgr.Core
             GeneratorOptions.EnumTypePrefix = generatorSettings.EnumType.Prefix ?? string.Empty;
             GeneratorOptions.EnumTypeSuffix = generatorSettings.EnumType.Suffix ?? string.Empty;
             GeneratorOptions.SimpleTypeNames = generatorSettings.SimpleTypeNames;
+            GeneratorOptions.SqlTypes = generatorSettings.SqlTypes ?? new();
 
             GeneratorOptions.Scaffold = generatorSettings.Scaffold;
             if (generatorSettings.Scaffold)
@@ -263,20 +266,12 @@ namespace SolidOps.Burgr.Core
                         fileContent = fileContent.Replace("*/", string.Empty);
                     }
                     fileContent = fileContent.Replace("using SolidOps.Burgr.Core;", string.Empty);
-                    
-                    fileContent = DuplicateLineCleaner.Clean(fileContent, fileResult.Value.DestinationLanguage);
 
-                    foreach (string removeTemplate in Utilities.GetInnerTemplates(fileContent, Utilities.GetLoopIdentifiers(generatorSettings.ToRemoveAtGenerationIdentifier)))
-                    {
-                        fileContent = fileContent.Replace(removeTemplate, Utilities.SingleNewLine);
-                    }
+                    fileContent = Utilities.RemoveRegions(fileContent, generatorSettings.ToRemoveAtGenerationIdentifier);
 
                     if (moduleResult.Value.NoneExposed)
                     {
-                        foreach (string removeTemplate in Utilities.GetInnerTemplates(fileContent, Utilities.GetLoopIdentifiers(generatorSettings.ToRemoveIfNoAPIIdentifier)))
-                        {
-                            fileContent = fileContent.Replace(removeTemplate, Utilities.SingleNewLine);
-                        }
+                        fileContent = Utilities.RemoveRegions(fileContent, generatorSettings.ToRemoveIfNoAPIIdentifier);
                     }
 
                     fileContent = RemoveLoopIdentifiers(fileContent);
@@ -285,12 +280,15 @@ namespace SolidOps.Burgr.Core
 
                     fileContent = RemoveLoopIdentifiers(fileContent);
 
+                    // once the loop markers are gone: the first line a loop writes shares the line of its marker until then
+                    fileContent = DuplicateLineCleaner.Clean(fileContent, fileResult.Value.DestinationLanguage);
+
                     if (fileResult.Value.RemoveConsecutiveLineBreaks)
                     {
                         fileContent = BlankLineCleaner.Clean(fileContent);
                     }
 
-                    string projectFilePath = GetProjectFilePath(fileResult.Value);
+                    string projectFilePath = GetProjectFilePath(fileResult.Key, fileResult.Value);
                     if (projectFilePath != null && !File.Exists(projectFilePath) && !HasProjectFile(Path.GetDirectoryName(projectFilePath)))
                     {
                         FileInfo fileInfo = new(projectFilePath);
@@ -439,9 +437,12 @@ namespace SolidOps.Burgr.Core
             return Directory.Exists(directory) && Directory.EnumerateFiles(directory, "*.*proj", SearchOption.TopDirectoryOnly).Any();
         }
 
-        private static string GetProjectFilePath(FileGenerationResult result)
+        // a project for C# code only: a .md or .sql file of a CS template leaves its folder as it is
+        private static string GetProjectFilePath(string filePath, FileGenerationResult result)
         {
-            return result.DestinationLanguage == "CS" ? Utilities.CombinePath(result.ModulePath, result.ModuleName) + ".csproj" : null;
+            return result.DestinationLanguage == "CS" && filePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
+                ? Utilities.CombinePath(result.ModulePath, result.ModuleName) + ".csproj"
+                : null;
         }
 
         // the project_file of the template folders, by project: chosen before any file is written,
@@ -449,9 +450,9 @@ namespace SolidOps.Burgr.Core
         private static Dictionary<string, string> GetFolderProjectFiles(Dictionary<string, ModuleGenerationResult> moduleGenerationResults)
         {
             Dictionary<string, string> projectFiles = new();
-            foreach (FileGenerationResult result in moduleGenerationResults.Values.SelectMany(m => m.FileGenerationResults.Values))
+            foreach (var (filePath, result) in moduleGenerationResults.Values.SelectMany(m => m.FileGenerationResults))
             {
-                string projectFilePath = GetProjectFilePath(result);
+                string projectFilePath = GetProjectFilePath(filePath, result);
                 if (projectFilePath == null || result.ProjectFileTemplate == null)
                 {
                     continue;

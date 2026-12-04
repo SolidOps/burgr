@@ -6,8 +6,8 @@ namespace SolidOps.UM.Domain;
 public enum InviteStatus
 {
     Sent = 0,
-Used = 1,
-Declined = 2
+    Used = 1,
+    Declined = 2
 }
 // Object [AG]
 public partial class LocalUser : AggregateRoot
@@ -53,7 +53,6 @@ public partial class User
 }
 public partial class UserRight
 {
-
     // Property [M][NO][NAR][AG][EN]
     public Guid RightId { get; set; }
     public Right? Right { get; set; }

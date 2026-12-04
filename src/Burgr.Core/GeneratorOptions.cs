@@ -51,5 +51,8 @@
         public static string EnumTypeSuffix { get; set; } = TemplateEnumType.DefaultSuffix;
 
         public static SimpleTypeNames SimpleTypeNames { get; set; }
+
+        // SQL Server column types replacing the defaults of _SQLTYPE_, by YAML type name or "enum"
+        public static Dictionary<string, string> SqlTypes { get; set; } = new();
     }
 }

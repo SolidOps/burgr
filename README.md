@@ -226,6 +226,7 @@ A specs directory can mix any of the file types below. Directories are scanned r
 | `int`, `double`, `decimal` | Numeric |
 | `bool` | Boolean |
 | `datetime` | Date/time |
+| `timespan` | Time of day / duration (`TimeSpan`) |
 | `guid` | GUID / UUID |
 | `type?` | Nullable |
 | `type[]` | Array / collection |
@@ -501,7 +502,8 @@ optional:
 | `ProjectFile` | Project file written for a C# module that has none yet, the module namespace token standing for `<NamespaceName>.<module>`. Without it, burgr writes a plain `net10.0` class library. An existing project file is never touched. A template folder can declare its own, see [Project files](#project-files). |
 | `Tokens` | Names of the [module tokens](#module-tokens) used by the set's templates. |
 | `EnumType` | How burgr names an enum it writes itself, in a method parameter for instance: `<module namespace><Prefix><Name><Suffix>`. `{ "Prefix": ".Contracts.Enums.", "Suffix": "Enum" }` by default; Onion uses `{ "Prefix": ".Domain.", "Suffix": "" }`. |
-| `SimpleTypeNames` | How burgr writes the C# type of a simple property (`_SIMPLE__TYPE_`, `_DEFAULT_VALUE_`): `FullName` (`System.String`, `default(System.Int32)`), by default, or `Keyword` (`string`, `default(int)`, `string?`). A type without a keyword keeps its full name (`System.DateTime`). |
+| `SimpleTypeNames` | How burgr writes the C# type of a simple property (`_SIMPLE__TYPE_`, `_DEFAULT_VALUE_`): `FullName` (`System.String`, `default(System.Int32)`), by default, or `Keyword` (`string`, `default(int)`, `string?`). A type without a keyword keeps its full name, nullable or not (`System.DateTime`, `System.TimeSpan?`). |
+| `SqlTypes` | SQL Server column types written by `_SQLTYPE_` in place of the defaults, by YAML type name or `enum`: `{ "datetime": "DATETIME", "timespan": "TIME (7)", "string": "VARCHAR({size})" }`. `{size}` is the field size (`MAX` for `text`). |
 
 Template sets published on NuGet carry the `burgr-templates` tag.
 
@@ -570,7 +572,9 @@ public partial class _CLASSNAME_
 | `ANONYMOUS` | Endpoint is anonymous |
 | `NOT_ANONYMOUS` | Endpoint requires authentication |
 | `NOT_GETBYQUERY` / `NOT_GETBYID` / `NOT_ADD` / `NOT_UPDATE` / `NOT_REMOVE` | Corresponding endpoint is absent |
-| `NO_LABEL` | Model has no label field |
+| `NO_LABEL` / `LABEL` | Model has no / has a label field |
+| `NO_COLLECTION` / `COLLECTION` | Model has no / has a list navigation (`->child[]`, `~>child[]`) |
+| `NO_RULE` / `RULE` | Model declares no / at least one rule (`rules:`) |
 | `NO_CHANGE_TRACKING` | Model has no change tracking |
 | `PRIVATE_ID` | Entity has a private identity |
 | `COMPOSED_ID` / `NOT_COMPOSED_ID` | Model has / has no composite `key` |
@@ -590,6 +594,7 @@ Use `#region to remove at generation` for placeholder code that should always be
 | `_PROPERTYNAME_` | camelCase property name |
 | `_PROPERTYTYPE_` | Property type name |
 | `_SIMPLE__PROPERTYNAME_` / `_SIMPLE__TYPE_` | Simple-typed property name / type |
+| `_SQLTYPE_` | SQL Server column type of a simple or enum property, without `NULL`: `INT`, `BIGINT`, `BIT`, `DECIMAL(18,2)`, `DATETIME2`, `TIME`, `UNIQUEIDENTIFIER`, `NVARCHAR(<field size>)` (`NVARCHAR(255)` without `field_size`, `NVARCHAR(MAX)` for `text`), `INT` for an enum. Replaced through the `SqlTypes` of `burgr-templates.json` |
 | `_ENUM__PROPERTYNAME_` / `_ENUMNULLABLETYPE_` | Enum property name / nullable type |
 | `_FIELDNAME_` | Backing field name (prefixed `_`) |
 | `_DEFAULT_VALUE_` | Default value for the property type |
@@ -606,8 +611,9 @@ Use `#region to remove at generation` for placeholder code that should always be
 ### Module tokens
 
 Unlike the tokens above, which are replaced inside loop regions, the module tokens are
-replaced in the whole file, model names included. Their names are set by the `Tokens` of
-`burgr-templates.json`:
+replaced in the whole file, model names included, and in the `file_suffix` and
+`destination_suffix` of `burgr.yaml` (`destination_suffix: Tables|_MODULE_` writes to
+`Tables/Library`). Their names are set by the `Tokens` of `burgr-templates.json`:
 
 | Role | Default | Recommended | Replaced with |
 |---|---|---|---|
@@ -640,7 +646,8 @@ layer, to reference another layer:
 
 burgr refuses two template folders declaring different project files for the same project.
 An existing project file is never touched, and a folder that already holds a project file
-under another name (`Acme.Shop.csproj`, `Shop.Database.sqlproj`) gets none.
+under another name (`Acme.Shop.csproj`, `Shop.Database.sqlproj`) gets none. Only a `.cs`
+file calls for a project: a `.md` or `.sql` file of a C# template leaves its folder without one.
 
 ### Per-model files
 
@@ -667,6 +674,25 @@ source_templates:
     destination_language: CS
     is_generate_per_model_description: true
 ```
+
+### Per-module files
+
+A template without `is_generate_per_model_description` writes one file per module, named
+`<module><file_suffix>`, its `#region foreach MODEL` loops covering every model.
+`file_name` in place of `file_suffix` gives the whole name, without the module name: with
+`OverrideDestination`, the folder that receives it says what it describes.
+
+```yaml
+source_templates:
+  api:
+    source: Api.md.tpl
+    file_name: api.md          # docs/Features/Shop/api.md, with "OverrideDestination": "Docs=docs/Features/Shop"
+    destination_suffix: ""
+    destination_language: CS
+```
+
+burgr refuses `file_name` with `file_suffix`, `is_generate_per_model_description` or
+`file_kind: framework`.
 
 ### Framework files
 

@@ -59,4 +59,14 @@ public class TypeInfoTests
 
         Assert.AreEqual("~>role_right[]", model["role_rights"]);
     }
+
+    [TestMethod]
+    public void TimespanIsASimpleType()
+    {
+        var info = new TypeInfo("timespan?", "Wopr");
+
+        Assert.AreEqual(TypeType.Simple, info.TypeType);
+        Assert.IsTrue(info.IsNull);
+        Assert.AreEqual("timespan", info.Name);
+    }
 }

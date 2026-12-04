@@ -26,11 +26,12 @@ public class EnumGenerator : BaseBurgrGenerator, IGenerator
             return result;
         bool firstDone = false;
         string enumValues = string.Empty;
+        string separator = "," + Utilities.SingleNewLine + ValuesIndent(result);
         foreach (ModelDescriptor enumValue in model.GetChildren())
         {
             if (firstDone)
             {
-                enumValues += "," + Utilities.SingleNewLine;
+                enumValues += separator;
             }
 
             enumValues += enumValue.Name + " = " + enumValue.Get("Key");
@@ -45,6 +46,19 @@ public class EnumGenerator : BaseBurgrGenerator, IGenerator
         result = result.Replace("_ENUMTYPE_", ConversionHelper.ConvertToPascalCase(model.Get("EnumType")));
 
         return result;
+    }
+
+    // each value is written at the indentation of the VALUES line
+    private static string ValuesIndent(string content)
+    {
+        int index = content.IndexOf("VALUES", StringComparison.Ordinal);
+        if (index < 0)
+        {
+            return string.Empty;
+        }
+        int lineStart = content.LastIndexOf('\n', index) + 1;
+        string indent = content[lineStart..index];
+        return string.IsNullOrWhiteSpace(indent) ? indent : string.Empty;
     }
 }
 
