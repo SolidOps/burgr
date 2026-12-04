@@ -143,6 +143,7 @@ namespace SolidOps.Burgr.Core
             {
                 moduleGenerationResults.Add(moduleName, new ModuleGenerationResult
                 {
+                    Area = modelDescriptions.GetValueOrDefault(moduleName)?.Area,
                     FileGenerationResults = new Dictionary<string, FileGenerationResult>()
                 });
             }
@@ -153,8 +154,9 @@ namespace SolidOps.Burgr.Core
         {
             string shortModule = moduleName.Split(".").Last();
             TemplateTokens tokens = generatorSettings.Tokens ?? new TemplateTokens();
-            string fileSuffix = tokens.Replace(sourceTemplate.FileSuffix, moduleName, shortModule, TextHelper.GenerateSlug(shortModule));
-            string destinationSuffix = tokens.Replace(sourceTemplate.DestinationSuffix, moduleName, shortModule, TextHelper.GenerateSlug(shortModule));
+            string area = modelDescriptions.GetValueOrDefault(moduleName)?.Area;
+            string fileSuffix = tokens.Replace(sourceTemplate.FileSuffix, moduleName, shortModule, TextHelper.GenerateSlug(shortModule), area);
+            string destinationSuffix = tokens.Replace(sourceTemplate.DestinationSuffix, moduleName, shortModule, TextHelper.GenerateSlug(shortModule), area);
             string fileName = Utilities.GetFileName(moduleName, fileSuffix, sourceTemplate.PathStyle, generatorSettings.GeneratedFilePrefix, generatorSettings.GeneratedFileSuffix);
             if (sourceTemplate.IsFramework)
             {

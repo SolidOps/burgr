@@ -4,6 +4,8 @@ namespace SolidOps.Burgr.Core.Outputs
     {
         public bool NoneExposed { get; set; }
 
+        public string Area { get; set; }
+
         public Dictionary<string, FileGenerationResult> FileGenerationResults
         {
             get;

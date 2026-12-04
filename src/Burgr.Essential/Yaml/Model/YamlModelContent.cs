@@ -2,6 +2,8 @@
 
 public class YamlModelContentV1
 {
+    public string area { get; set; } // subfolder of the module in the templates that use the area tokens
+
     public Dictionary<string, AggregateRoot> aggregate_roots { get; set; } = new Dictionary<string, AggregateRoot>();
 
     public Dictionary<string, Entity> entities { get; set; } = new Dictionary<string, Entity>();

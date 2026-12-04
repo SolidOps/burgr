@@ -218,6 +218,17 @@ burgr-model-version: 1.0.0
 
 A specs directory can mix any of the file types below. Directories are scanned recursively — no extra configuration needed.
 
+A model file may name the **area** of its module, right after the version line:
+
+```yaml
+burgr-model-version: 1.0.0
+area: timed_production
+```
+
+The area is a subfolder of the module, written by the [area tokens](#module-tokens) where the
+templates use them. It is one per module: the files of a module that declare one declare the
+same.
+
 ### Type system
 
 | Syntax | Meaning |
@@ -620,6 +631,14 @@ replaced in the whole file, model names included, and in the `file_suffix` and
 | `ModuleNamespace` | `MetaCorp.Template` | `_MODULE_NAMESPACE_` | Namespace of the module (`Acme.Library`) |
 | `Module` | `Template` | `_MODULE_` | Short name of the module (`Library`) |
 | `ModuleSlug` | `SlugTemplate` | `_MODULE_SLUG_` | Slug of the module (`library`) |
+| `Area` | none | `_AREA_` | Area of the module, from the `area:` of the model (`TimedProduction`) |
+| `AreaSlug` | none | `_AREA_SLUG_` | Slug of the area (`timed-production`) |
+
+The area tokens are replaced only when the set declares them. Without an area, a token goes
+with the separator before it (`.`, `|`, `/` or `\`): `namespace _MODULE_NAMESPACE_.Business._AREA_.Services`
+gives `Acme.Library.Business.Services`, `destination_suffix: Services|_AREA_` writes to
+`Services`. An area named like a class of the module makes a namespace hide that class
+(CS0118): name it otherwise.
 
 The defaults are kept for compatibility with existing template sets, but `Template` is an
 ordinary word: a model `email_template` gives a class `EmailTemplate` that comes out as

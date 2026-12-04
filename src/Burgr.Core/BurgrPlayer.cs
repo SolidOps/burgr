@@ -258,7 +258,7 @@ namespace SolidOps.Burgr.Core
                     }
 
                     string shortModule = moduleResult.Key.Split(".").Last();
-                    fileContent = generatorSettings.Tokens.Replace(fileContent, moduleResult.Key, shortModule, TextHelper.GenerateSlug(shortModule));
+                    fileContent = generatorSettings.Tokens.Replace(fileContent, moduleResult.Key, shortModule, TextHelper.GenerateSlug(shortModule), moduleResult.Value.Area);
                     // /*_ISNULL_*/ keeps a template valid code; a framework file keeps its block comments
                     if (!result.IsFramework)
                     {

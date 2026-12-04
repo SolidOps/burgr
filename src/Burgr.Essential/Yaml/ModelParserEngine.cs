@@ -78,6 +78,18 @@ public class ModelParserEngine : IModelParserEngine, IModelFeatures
                 if (version == "1.0.0")
                 {
                     var fileContent = new YamlDotNet.Serialization.Deserializer().Deserialize<YamlModelContentV1>(String.Join("\r\n", lines));
+                    if (fileContent.area != null)
+                    {
+                        if (!System.Text.RegularExpressions.Regex.IsMatch(fileContent.area, "^[a-z][a-z0-9_]*$"))
+                        {
+                            throw new Exception($"area must be in lower case : {fileContent.area} in {fileInfo.Name}");
+                        }
+                        if (yamlModelContent.area != null && yamlModelContent.area != fileContent.area)
+                        {
+                            throw new Exception($"the model files of a module declare one area: {yamlModelContent.area} and {fileContent.area} in {fileInfo.Name}");
+                        }
+                        yamlModelContent.area = fileContent.area;
+                    }
                     if (fileContent.enums != null)
                     {
                         foreach (var @enum in fileContent.enums)
@@ -136,6 +148,15 @@ public class ModelParserEngine : IModelParserEngine, IModelFeatures
 
     public void AfterParsing(ModelDescriptionsRepository modelsRepository)
     {
+        foreach (var kvpModule in YamlModelContentByModule.Where(m => m.Value.area != null))
+        {
+            string fullModuleName = NamespaceName + "." + ProjectName + (kvpModule.Key == string.Empty ? string.Empty : "." + kvpModule.Key);
+            if (modelsRepository.modelDescriptions.TryGetValue(fullModuleName, out FullModelDescription description))
+            {
+                description.Area = ConversionHelper.ConvertToPascalCase(kvpModule.Value.area);
+            }
+        }
+
         // build exposed types
         List<string> exposedTypes = new();
         foreach (KeyValuePair<string, FullModelDescription> kvp in modelsRepository.modelDescriptions)
