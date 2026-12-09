@@ -158,8 +158,10 @@ public class ObjectGenerator : BaseBurgrGenerator, IGenerator
 
         // Components
         List<ModelDescriptor> componentDefinitions = model.GetChildren(DescriptorTypes.COMPONENT_DEFINITION_DESCRIPTOR);
-        result = HandleComponent(result, componentDefinitions.Where(r => r.Name.ToLowerInvariant() == "list").SingleOrDefault(), ObjectTemplateParser.TOREMOVEIFNOTLISTCOMPONENT);
-        result = HandleComponent(result, componentDefinitions.Where(r => r.Name.ToLowerInvariant() == "details").SingleOrDefault(), ObjectTemplateParser.TOREMOVEIFNOTDETAILSCOMPONENT);
+        result = HandleComponent(result, componentDefinitions.Where(r => r.Name.ToLowerInvariant() == "list").SingleOrDefault(), ObjectTemplateParser.TOREMOVEIFNOTLISTCOMPONENT,
+            ObjectTemplateParser.TOREMOVEIFNOLISTCOMPONENTRIGHT, ObjectTemplateParser.TOREMOVEIFLISTCOMPONENTRIGHT, "_LISTRIGHT_");
+        result = HandleComponent(result, componentDefinitions.Where(r => r.Name.ToLowerInvariant() == "details").SingleOrDefault(), ObjectTemplateParser.TOREMOVEIFNOTDETAILSCOMPONENT,
+            ObjectTemplateParser.TOREMOVEIFNODETAILSCOMPONENTRIGHT, ObjectTemplateParser.TOREMOVEIFDETAILSCOMPONENTRIGHT, "_DETAILSRIGHT_");
 
         // Views
         List<ModelDescriptor> viewDefinitions = model.GetChildren(DescriptorTypes.VIEW_DEFINITION_DESCRIPTOR);
@@ -298,16 +300,34 @@ public class ObjectGenerator : BaseBurgrGenerator, IGenerator
         return result;
     }
 
-    private string HandleComponent(string result, ModelDescriptor definition, string identifier)
+    // A component may declare one mandatory right: the code in "to remove if NO_<X>COMPONENT_RIGHT"
+    // is kept, with rightToken replaced by the right, when it does; the code in
+    // "to remove if <X>COMPONENT_RIGHT" is kept when it does not (e.g. a check that the user is
+    // logged in).
+    private string HandleComponent(string result, ModelDescriptor definition, string identifier,
+        string toRemoveIfNoRight, string toRemoveIfRight, string rightToken)
     {
         if (definition == null)
         {
             result = Utilities.RemoveRegions(result, identifier);
+            result = Utilities.RemoveRegions(result, toRemoveIfNoRight);
+            result = Utilities.RemoveRegions(result, toRemoveIfRight);
         }
         else
         {
             var includes = definition.Get("Includes") ?? string.Empty;
             result = result.Replace("_INCLUDES_", includes);
+
+            var right = definition.Get("MandatoryRight");
+            if (string.IsNullOrEmpty(right))
+            {
+                result = Utilities.RemoveRegions(result, toRemoveIfNoRight);
+            }
+            else
+            {
+                result = Utilities.RemoveRegions(result, toRemoveIfRight);
+                result = result.Replace(rightToken, right);
+            }
         }
         return result;
     }
@@ -355,6 +375,10 @@ public class ObjectTemplateParser : ITemplateParser
 
     public const string TOREMOVEIFNOTLISTCOMPONENT = "to remove if NOT_LISTCOMPONENT";
     public const string TOREMOVEIFNOTDETAILSCOMPONENT = "to remove if NOT_DETAILSCOMPONENT";
+    public const string TOREMOVEIFNOLISTCOMPONENTRIGHT = "to remove if NO_LISTCOMPONENT_RIGHT";
+    public const string TOREMOVEIFLISTCOMPONENTRIGHT = "to remove if LISTCOMPONENT_RIGHT";
+    public const string TOREMOVEIFNODETAILSCOMPONENTRIGHT = "to remove if NO_DETAILSCOMPONENT_RIGHT";
+    public const string TOREMOVEIFDETAILSCOMPONENTRIGHT = "to remove if DETAILSCOMPONENT_RIGHT";
 
     public const string TOREMOVEIFNOTLISTVIEW = "to remove if NOT_LISTVIEW";
     public const string TOREMOVEIFNOTDETAILSVIEW = "to remove if NOT_DETAILSVIEW";
@@ -399,6 +423,10 @@ public class ObjectTemplateParser : ITemplateParser
         TOREMOVEIFNOREMOVEEVENT,
         TOREMOVEIFNOTLISTCOMPONENT,
         TOREMOVEIFNOTDETAILSCOMPONENT,
+        TOREMOVEIFNOLISTCOMPONENTRIGHT,
+        TOREMOVEIFLISTCOMPONENTRIGHT,
+        TOREMOVEIFNODETAILSCOMPONENTRIGHT,
+        TOREMOVEIFDETAILSCOMPONENTRIGHT,
         TOREMOVEIFNOTLISTVIEW,
         TOREMOVEIFNOTDETAILSVIEW,
         TOREMOVEIFNOLABEL,

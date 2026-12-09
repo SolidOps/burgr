@@ -116,6 +116,8 @@ public class ApiDescription
 public class ComponentDescription
 {
     public string includes { get; set; }
+
+    public string mandatory_right { get; set; }
 }
 
 public class ViewDescription

@@ -103,6 +103,62 @@ public class ModelConditionTests
         Assert.IsFalse(stockMove.Contains("partial"), stockMove);
     }
 
+    private const string ComponentsModel = """
+        burgr-model-version: 1.0.0
+
+        aggregate_roots:
+          product:
+            properties:
+              name:
+            components:
+              list:
+                mandatory_right: ReadProducts
+              details:
+          stock_move:
+            properties:
+              quantity: int
+        """;
+
+    [TestMethod]
+    public void AComponentRightIsCheckedWhenDeclaredAndTheLoginOtherwise()
+    {
+        var (product, stockMove) = Generate("""
+            #region foreach MODEL[AG]
+            class CLASSNAME
+            #region to remove if NOT_LISTCOMPONENT
+            list
+            #region to remove if NO_LISTCOMPONENT_RIGHT
+            list requires _LISTRIGHT_
+            #endregion to remove if NO_LISTCOMPONENT_RIGHT
+            #region to remove if LISTCOMPONENT_RIGHT
+            list requires a login
+            #endregion to remove if LISTCOMPONENT_RIGHT
+            #region to remove if NOT_DETAILSCOMPONENT
+            details
+            #region to remove if NO_DETAILSCOMPONENT_RIGHT
+            details requires _DETAILSRIGHT_
+            #endregion to remove if NO_DETAILSCOMPONENT_RIGHT
+            #region to remove if DETAILSCOMPONENT_RIGHT
+            details requires a login
+            #endregion to remove if DETAILSCOMPONENT_RIGHT
+            #endregion to remove if NOT_DETAILSCOMPONENT
+            #endregion to remove if NOT_LISTCOMPONENT
+            #region to remove if NO_DETAILSCOMPONENT_RIGHT
+            outside requires _DETAILSRIGHT_
+            #endregion to remove if NO_DETAILSCOMPONENT_RIGHT
+            #region to remove if LISTCOMPONENT_RIGHT
+            outside requires a login
+            #endregion to remove if LISTCOMPONENT_RIGHT
+            #endregion foreach MODEL
+            """, ComponentsModel);
+
+        StringAssert.Contains(product, "list requires ReadProducts");
+        StringAssert.Contains(product, "details requires a login");
+        Assert.IsFalse(product.Contains("list requires a login") || product.Contains("_RIGHT") || product.Contains("RIGHT_"), product);
+        Assert.IsFalse(product.Contains("outside"), product);
+        Assert.IsFalse(stockMove.Contains("list") || stockMove.Contains("details") || stockMove.Contains("outside"), stockMove);
+    }
+
     [TestMethod]
     public void ARemovedRegionLeavesTheSameCodeElsewhere()
     {
@@ -161,7 +217,7 @@ public class ModelConditionTests
         {
             var templates = FrameworkFileTests.CopyMiniTemplates(work);
             var manifest = Path.Combine(templates, "burgr-templates.json");
-            File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("\"calculated_properties\"", "\"calculated_properties\", \"rules\""));
+            File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("\"calculated_properties\"", "\"calculated_properties\", \"rules\", \"rights\", \"ui_components\""));
             File.WriteAllText(Path.Combine(templates, "Domain", "Condition.cs.tpl"), template);
             File.AppendAllText(Path.Combine(templates, "Domain", "burgr.yaml"), """
 

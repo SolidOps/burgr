@@ -273,6 +273,7 @@ aggregate_roots:
     components:
       list:
       details:
+        mandatory_right: ManageUsers
     rules:
       before_add:
         - create_local_user
@@ -334,6 +335,12 @@ reference to the parent.
 | `is_anonymous: true` | No authentication required |
 | `mandatory_right: RightName` | Caller must hold this right |
 | `ownership_override_right: RightName` | Bypasses ownership check when caller holds this right |
+
+**Component access control**
+
+A component (`list`, `details`) takes one optional `mandatory_right: RightName`: the screens
+of that component require it. Without it, the templates decide (typically: the user must be
+logged in). See the `LISTCOMPONENT_RIGHT` conditions and the `_LISTRIGHT_` token below.
 
 `event_produced` accepts a pipe-separated list (`add|update|remove`) or a map to custom event names.
 
@@ -592,6 +599,8 @@ public partial class _CLASSNAME_
 | `NO_ID_COLUMN_NAME` | Model does not declare `id_column_name` |
 | `ZERO_IS_NO_REFERENCE` / `NOT_ZERO_IS_NO_REFERENCE` | `burgr.json` sets / does not set `"ZeroIsNoReference": true` |
 | `NOT_LISTCOMPONENT` / `NOT_DETAILSCOMPONENT` | Component presence |
+| `NO_LISTCOMPONENT_RIGHT` / `LISTCOMPONENT_RIGHT` | The `list` component declares no / a `mandatory_right` (both removed without the component) |
+| `NO_DETAILSCOMPONENT_RIGHT` / `DETAILSCOMPONENT_RIGHT` | Same for the `details` component |
 
 Use `#region to remove at generation` for placeholder code that should always be stripped (e.g. IDE-only constants).
 
@@ -613,6 +622,7 @@ Use `#region to remove at generation` for placeholder code that should always be
 | `_LABEL_` | Value of the `is_label` property |
 | `_KEYINDEX_` | Position (from 0) of a `[K]` property in the composite key |
 | `IDCOLUMNNAME` | `id_column_name` of the model |
+| `_LISTRIGHT_` / `_DETAILSRIGHT_` | `mandatory_right` of the `list` / `details` component |
 | `_CALCULATED__*_` / `_NONPERSISTED__*_` / `_NAVIGATION__*_` | Variants for calculated / non-persisted / navigation properties |
 | `_FORLIST__*_` / `_REF__*_` | Variants for list and cross-module properties |
 | `DEPENDENCYNAMESPACE` | Root namespace of the referenced module |

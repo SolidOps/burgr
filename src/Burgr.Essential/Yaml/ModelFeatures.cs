@@ -67,7 +67,8 @@ public static class ModelFeatures
             {
                 features.Add(Events);
             }
-            if (value.api?.Values.Any(a => a != null && (!string.IsNullOrEmpty(a.mandatory_right) || !string.IsNullOrEmpty(a.ownership_override_right))) == true)
+            if (value.api?.Values.Any(a => a != null && (!string.IsNullOrEmpty(a.mandatory_right) || !string.IsNullOrEmpty(a.ownership_override_right))) == true
+                || value.components?.Values.Any(c => c != null && !string.IsNullOrEmpty(c.mandatory_right)) == true)
             {
                 features.Add(Rights);
             }

@@ -394,6 +394,11 @@ public class ObjectModelParser : BaseYamlModelParser, IModelParser
                         if (componentType != null)
                         {
                             componentDescriptor.Set("Includes", kvp.Value.includes);
+                            componentDescriptor.Set("MandatoryRight", kvp.Value.mandatory_right);
+                            if (!string.IsNullOrEmpty(kvp.Value.mandatory_right))
+                            {
+                                _ = GetOrCreateRightDescriptor(namespaceName, moduleName, modelDescription, kvp.Value.mandatory_right);
+                            }
                         }
                         descriptor.AddChild(componentDescriptor);
                     }
