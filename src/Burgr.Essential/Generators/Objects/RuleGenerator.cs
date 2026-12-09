@@ -34,6 +34,7 @@ public class RuleGenerator : BaseBurgrGenerator, IGenerator
         if (result == string.Empty)
             return result;
 
+        result = DescriptionRegions.Apply(result, model);
         result = result.Replace("_RULE_", ConversionHelper.ConvertToPascalCase(model.Name));
 
         return result;
@@ -46,7 +47,7 @@ public class RuleTemplateParser : ITemplateParser
 
     public List<TemplateOption> Options { get; } = new List<TemplateOption>();
 
-    public List<string> AdditionalLoopIdentifiers => new List<string>();
+    public List<string> AdditionalLoopIdentifiers => DescriptionRegions.Identifiers;
 
     public RuleTemplateParser()
     {

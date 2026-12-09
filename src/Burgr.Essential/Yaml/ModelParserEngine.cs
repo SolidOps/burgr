@@ -77,7 +77,9 @@ public class ModelParserEngine : IModelParserEngine, IModelFeatures
 
                 if (version == "1.0.0")
                 {
-                    var fileContent = new YamlDotNet.Serialization.Deserializer().Deserialize<YamlModelContentV1>(String.Join("\r\n", lines));
+                    var yaml = String.Join("\r\n", lines);
+                    var fileContent = new YamlDotNet.Serialization.Deserializer().Deserialize<YamlModelContentV1>(yaml);
+                    YamlComments.Attach(fileContent, YamlComments.Read(yaml));
                     if (fileContent.area != null)
                     {
                         if (!System.Text.RegularExpressions.Regex.IsMatch(fileContent.area, "^[a-z][a-z0-9_]*$"))

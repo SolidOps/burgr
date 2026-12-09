@@ -292,6 +292,7 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
         string result = base.Generate(content, model, template, modelPrefix, modelSuffix);
         if (result == string.Empty)
             return result;
+        result = DescriptionRegions.Apply(result, model);
         string language = template.DestinationLanguage;
 
         bool templateNullable = template.Is("NullableOnly") || !template.Is("NonNullableOnly");
@@ -680,7 +681,7 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
 public class PropertyTemplateParser : ITemplateParser
 {
     public string LoopIdentifier => "foreach PROPERTY";
-    public List<string> AdditionalLoopIdentifiers => new List<string>();
+    public List<string> AdditionalLoopIdentifiers => DescriptionRegions.Identifiers;
 
     public List<TemplateOption> Options { get; } = new List<TemplateOption>();
 

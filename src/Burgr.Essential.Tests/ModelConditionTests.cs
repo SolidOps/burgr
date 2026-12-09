@@ -159,6 +159,79 @@ public class ModelConditionTests
         Assert.IsFalse(stockMove.Contains("list") || stockMove.Contains("details") || stockMove.Contains("outside"), stockMove);
     }
 
+    private const string CommentedModel = """
+        burgr-model-version: 1.0.0
+
+        aggregate_roots:
+          product:
+            properties:
+              name: # shown in the lists
+              weight: int # in grams
+              stock: int
+            rules:
+              before_add:
+                - check_stock # stock > 0 && weight != 0
+              before_update:
+                - check_stock
+          stock_move:
+            properties:
+              quantity: int
+        """;
+
+    [TestMethod]
+    public void ADescriptionRegionOpeningAnIndentedIterationLeavesNoBlankLine()
+    {
+        var (product, _) = Generate("""
+            #region foreach MODEL[AG]
+            class CLASSNAME
+            {
+                #region foreach PROPERTY
+            #region to remove if NO_DESCRIPTION
+                // _DESCRIPTION_
+            #endregion to remove if NO_DESCRIPTION
+                int _PROPERTYNAME_;
+            #endregion foreach PROPERTY
+            }
+            #endregion foreach MODEL
+            """, CommentedModel);
+
+        StringAssert.Contains(product, "{\r\n    // shown in the lists\r\n    int Name;\r\n    // in grams\r\n    int Weight;\r\n    int Stock;\r\n}");
+    }
+
+    [TestMethod]
+    public void TheCommentOfAPropertyOrARuleIsItsDescription()
+    {
+        var (product, _) = Generate("""
+            #region foreach MODEL[AG]
+            class CLASSNAME
+            #region foreach PROPERTY
+            #region to remove if NO_DESCRIPTION
+            // _DESCRIPTION_
+            #endregion to remove if NO_DESCRIPTION
+            #region to remove if DESCRIPTION
+            // undescribed
+            #endregion to remove if DESCRIPTION
+            property _PROPERTYNAME_
+            documented [_DESCRIPTION_]
+            #endregion foreach PROPERTY
+            #region foreach RULE
+            #region to remove if NO_DESCRIPTION
+            // _DESCRIPTION_
+            #endregion to remove if NO_DESCRIPTION
+            rule _RULE_
+            #endregion foreach RULE
+            #endregion foreach MODEL
+            """, CommentedModel);
+
+        StringAssert.Contains(product, "// shown in the lists\r\nproperty Name");
+        StringAssert.Contains(product, "// in grams\r\nproperty Weight");
+        StringAssert.Contains(product, "// undescribed\r\nproperty Stock");
+        StringAssert.Contains(product, "// stock > 0 && weight != 0\r\nrule CheckStock");
+        StringAssert.Contains(product, "documented [in grams]");
+        StringAssert.Contains(product, "documented []");
+        Assert.IsFalse(product.Contains("DESCRIPTION", StringComparison.Ordinal), product);
+    }
+
     [TestMethod]
     public void ARemovedRegionLeavesTheSameCodeElsewhere()
     {

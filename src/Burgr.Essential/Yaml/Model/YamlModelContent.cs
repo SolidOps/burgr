@@ -1,4 +1,6 @@
-﻿namespace SolidOps.Burgr.Essential.Yaml.Model;
+﻿using YamlDotNet.Serialization;
+
+namespace SolidOps.Burgr.Essential.Yaml.Model;
 
 public class YamlModelContentV1
 {
@@ -64,6 +66,13 @@ public class BaseObject
     public Dictionary<string, MethodDescription> factories { get; set; }
 
     public bool enable_change_tracking { get; set; }
+
+    // From the end-of-line comments of the model (YamlComments), not from a key.
+    [YamlIgnore]
+    public Dictionary<string, string> PropertyComments { get; } = new Dictionary<string, string>();
+
+    [YamlIgnore]
+    public Dictionary<string, string> RuleComments { get; } = new Dictionary<string, string>();
 }
 
 public class AggregateRoot : BaseObject

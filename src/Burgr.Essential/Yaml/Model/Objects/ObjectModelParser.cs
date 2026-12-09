@@ -188,6 +188,11 @@ public class ObjectModelParser : BaseYamlModelParser, IModelParser
                         propertyDescriptor = GetOrCreateProperty(descriptor, kvp.Key, new Property() { type = kvp.Value as string ?? "string" }, name, value);
                     }
 
+                    if (value.PropertyComments.TryGetValue(kvp.Key, out var propertyComment))
+                    {
+                        propertyDescriptor.Set("Description", propertyComment);
+                    }
+
                     if (propertyDescriptor.Is("Label"))
                     {
                         var label = descriptor.Get("Label");
@@ -457,6 +462,10 @@ public class ObjectModelParser : BaseYamlModelParser, IModelParser
                                 ModuleName = moduleName
                             };
                             ruleDescriptor.Set(ruleType, "true");
+                            if (value.RuleComments.TryGetValue(item, out var ruleComment))
+                            {
+                                ruleDescriptor.Set("Description", ruleComment);
+                            }
                             descriptor.AddChild(ruleDescriptor);
                         }
                         else

@@ -344,6 +344,23 @@ logged in). See the `LISTCOMPONENT_RIGHT` conditions and the `_LISTRIGHT_` token
 
 `event_produced` accepts a pipe-separated list (`add|update|remove`) or a map to custom event names.
 
+**Descriptions from comments**
+
+The comment at the end of a property or rule line is its description, given to the templates
+by the `_DESCRIPTION_` token and the `DESCRIPTION` conditions:
+
+```yaml
+    properties:
+      speed: int            # in thousands of km/h
+      duration: =int        # travel time, in hours
+    rules:
+      before_add:
+        - assert_route_is_ok  # from != to
+```
+
+A comment on a line of its own, or on an option line (`is_label: true # …`), describes
+nothing. A rule listed at several moments is commented once, or with the same text each time.
+
 ---
 
 ### `entities.yaml`
@@ -601,6 +618,7 @@ public partial class _CLASSNAME_
 | `NOT_LISTCOMPONENT` / `NOT_DETAILSCOMPONENT` | Component presence |
 | `NO_LISTCOMPONENT_RIGHT` / `LISTCOMPONENT_RIGHT` | The `list` component declares no / a `mandatory_right` (both removed without the component) |
 | `NO_DETAILSCOMPONENT_RIGHT` / `DETAILSCOMPONENT_RIGHT` | Same for the `details` component |
+| `NO_DESCRIPTION` / `DESCRIPTION` | In a `PROPERTY` or `RULE` loop: the property or rule has no / has an end-of-line comment in the model |
 
 Use `#region to remove at generation` for placeholder code that should always be stripped (e.g. IDE-only constants).
 
@@ -623,6 +641,7 @@ Use `#region to remove at generation` for placeholder code that should always be
 | `_KEYINDEX_` | Position (from 0) of a `[K]` property in the composite key |
 | `IDCOLUMNNAME` | `id_column_name` of the model |
 | `_LISTRIGHT_` / `_DETAILSRIGHT_` | `mandatory_right` of the `list` / `details` component |
+| `_DESCRIPTION_` | In a `PROPERTY` or `RULE` loop: the end-of-line comment of its line in the model, empty without one. As written, without escaping: in C#, put it in a `//` comment rather than an XML doc comment, where `<` or `&` would break it |
 | `_CALCULATED__*_` / `_NONPERSISTED__*_` / `_NAVIGATION__*_` | Variants for calculated / non-persisted / navigation properties |
 | `_FORLIST__*_` / `_REF__*_` | Variants for list and cross-module properties |
 | `DEPENDENCYNAMESPACE` | Root namespace of the referenced module |
