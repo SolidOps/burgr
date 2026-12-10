@@ -460,7 +460,7 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
 
         result = result.Replace("_VALUEOBJECT_", "");
 
-        result = HandlePropertyValidationRules(model, result);
+        result = HandlePropertyValidationRules(model, template, result);
 
         // password fields, then the input type the property type actually needs:
         // a text input binds through Angular's default accessor and posts a string,
@@ -578,7 +578,7 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
         }
     }
 
-    private static string HandlePropertyValidationRules(ModelDescriptor model, string result)
+    private static string HandlePropertyValidationRules(ModelDescriptor model, TemplateDescriptor template, string result)
     {
         if (result.Contains("// VALIDATION RULE"))
         {
@@ -620,6 +620,11 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
             if (GeneratorOptions.Scaffold)
             {
                 result = ValidationRuleMarker().Replace(result, string.Empty);
+            }
+            else if (template.CommentSyntax is { } comment && comment.Start != "// ")
+            {
+                // written // in every template, the rule line is a comment of the file it lands in
+                result = ValidationRuleLine().Replace(result, m => m.Groups[1].Value + comment.Start + m.Groups[2].Value + comment.End);
             }
         }
 
@@ -676,6 +681,9 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
     // the rule line only selects the block: scaffolded code carries no marker
     [GeneratedRegex(@"^[ \t]*// VALIDATION RULE - [A-Z_]+[ \t]*(\r?\n)?", RegexOptions.Multiline)]
     private static partial Regex ValidationRuleMarker();
+
+    [GeneratedRegex(@"^([ \t]*)// (VALIDATION RULE - [A-Z_]+)[ \t]*(?=\r?$)", RegexOptions.Multiline)]
+    private static partial Regex ValidationRuleLine();
 }
 
 public class PropertyTemplateParser : ITemplateParser

@@ -10,7 +10,8 @@ namespace SolidOps.Burgr.Core
         [GeneratedRegex(@"^import .*;(\s*//.*)?$")]
         private static partial Regex JsImport();
 
-        public static string Clean(string content, string destinationLanguage)
+        // commentStart: the comments of the file (CommentSyntax), whose marker lines a loop may repeat
+        public static string Clean(string content, string destinationLanguage, string commentStart = "// ")
         {
             if (destinationLanguage != "CS" && destinationLanguage != "JS")
             {
@@ -27,7 +28,7 @@ namespace SolidOps.Burgr.Core
                 string key = line.TrimEnd('\r');
                 bool duplicate =
                     (headerLine.IsMatch(key) && !seen.Add(key)) ||
-                    (key.StartsWith("// ", StringComparison.Ordinal) && key == previous);
+                    (key.StartsWith(commentStart, StringComparison.Ordinal) && key == previous);
                 previous = key;
                 if (!duplicate)
                 {

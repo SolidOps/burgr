@@ -19,6 +19,8 @@ namespace SolidOps.Burgr.Core.Outputs
 
         public string DestinationLanguage { get; set; }
 
+        public CommentSyntax CommentSyntax { get; set; }
+
         public string ModulePath { get; set; }
         public string ModuleName { get; set; }
         public string NamespaceName { get; set; }

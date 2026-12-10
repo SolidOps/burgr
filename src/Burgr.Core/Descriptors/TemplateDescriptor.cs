@@ -10,6 +10,9 @@ namespace SolidOps.Burgr.Core.Descriptors
 
         public string DestinationLanguage { get; set; }
 
+        // the comments of the file the template writes: see CommentSyntax
+        public CommentSyntax CommentSyntax { get; set; }
+
         public TemplateDescriptor()
         {
 

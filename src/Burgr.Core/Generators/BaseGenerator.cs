@@ -164,27 +164,18 @@ namespace SolidOps.Burgr.Core.Generators
             {
                 return string.Empty;
             }
-            return GetCommentMarkerStart(descriptor.DestinationLanguage) + descriptor.DescriptorType + " " + descriptor.Headers + GetCommentMarkerEnd(descriptor.DestinationLanguage) + Utilities.SingleNewLine;
+            var comment = descriptor.CommentSyntax ?? CommentSyntax.ForLanguage(descriptor.DestinationLanguage);
+            return comment.Start + descriptor.DescriptorType + " " + descriptor.Headers + comment.End + Utilities.SingleNewLine;
         }
 
         public static string GetCommentMarkerStart(string language)
         {
-            return language switch
-            {
-                "MySQL" => "-- ",
-                "HTML" => "<!--",
-                "PUML" => "' ",
-                _ => "// ",
-            };
+            return CommentSyntax.ForLanguage(language).Start;
         }
 
         public static string GetCommentMarkerEnd(string language)
         {
-            return language switch
-            {
-                "HTML" => "-->",
-                _ => "",
-            };
+            return CommentSyntax.ForLanguage(language).End;
         }
     }
 

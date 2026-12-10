@@ -43,6 +43,8 @@ namespace SolidOps.Burgr.Core.Template
 
         public string DestinationLanguage { get; set; }
 
+        public CommentSyntax CommentSyntax => CommentSyntax.For(FileSuffix, DestinationLanguage);
+
         public SourceTemplateOptions SourceTemplateOptions { get; set; }
 
         public string PathStyle { get; set; }

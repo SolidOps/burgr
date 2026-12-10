@@ -36,7 +36,8 @@ public class SourceTemplateFiller
                         {
                             Content = templateContent,
                             DescriptorType = generator.DescriptorType,
-                            DestinationLanguage = sourceTemplate.DestinationLanguage
+                            DestinationLanguage = sourceTemplate.DestinationLanguage,
+                            CommentSyntax = sourceTemplate.CommentSyntax
                         };
                         AddAttributes(generator, templateContent, templateDescriptor);
                         HandleSubTemplate(generator, templateContent, templateDescriptor);
@@ -58,7 +59,8 @@ public class SourceTemplateFiller
                 {
                     Content = subTemplate,
                     DescriptorType = subGenerator.DescriptorType,
-                    DestinationLanguage = parentDescriptor.DestinationLanguage
+                    DestinationLanguage = parentDescriptor.DestinationLanguage,
+                    CommentSyntax = parentDescriptor.CommentSyntax
                 };
                 AddAttributes(subGenerator, subTemplate, templateDescriptor);
                 HandleSubTemplate(subGenerator, subTemplate, templateDescriptor);

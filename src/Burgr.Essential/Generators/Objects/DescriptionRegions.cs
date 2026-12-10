@@ -1,6 +1,5 @@
 ﻿using SolidOps.Burgr.Core;
 using SolidOps.Burgr.Core.Descriptors;
-using System.Text.RegularExpressions;
 
 namespace SolidOps.Burgr.Essential.Generators.Objects;
 
@@ -23,23 +22,8 @@ public static class DescriptionRegions
         var description = model.Get("Description");
         bool described = !string.IsNullOrEmpty(description);
 
-        content = RemoveRegion(content, described ? TOREMOVEIFDESCRIPTION : TOREMOVEIFNODESCRIPTION);
-        content = RemoveMarkerLines(content, described ? TOREMOVEIFNODESCRIPTION : TOREMOVEIFDESCRIPTION);
+        content = Utilities.RemoveRegionLines(content, described ? TOREMOVEIFDESCRIPTION : TOREMOVEIFNODESCRIPTION);
+        content = Utilities.RemoveRegionMarkerLines(content, described ? TOREMOVEIFNODESCRIPTION : TOREMOVEIFDESCRIPTION);
         return content.Replace(DescriptionToken, described ? description : string.Empty);
-    }
-
-    private static string RemoveRegion(string content, string identifier)
-    {
-        var pattern = @"^[ \t]*" + Regex.Escape(Utilities.GetStartLoopIdentifier(identifier)) + @"[ \t]*\r?\n"
-            + @".*?"
-            + @"^[ \t]*" + Regex.Escape(Utilities.GetEndLoopIdentifier(identifier)) + @"[ \t]*(\r?\n|$)";
-        return Regex.Replace(content, pattern, string.Empty, RegexOptions.Multiline | RegexOptions.Singleline);
-    }
-
-    private static string RemoveMarkerLines(string content, string identifier)
-    {
-        var pattern = @"^[ \t]*(" + Regex.Escape(Utilities.GetStartLoopIdentifier(identifier))
-            + "|" + Regex.Escape(Utilities.GetEndLoopIdentifier(identifier)) + @")[ \t]*(\r?\n|$)";
-        return Regex.Replace(content, pattern, string.Empty, RegexOptions.Multiline);
     }
 }

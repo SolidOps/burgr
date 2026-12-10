@@ -262,6 +262,7 @@ namespace SolidOps.Burgr.Core
                     ProjectFileTemplate = sourceTemplate.ProjectFileTemplate,
                     ModuleBaseName = currentModuleName,
                     DestinationLanguage = sourceTemplate.DestinationLanguage,
+                    CommentSyntax = sourceTemplate.CommentSyntax,
                     // no region to leave blank lines behind: kept as written, to be read
                     RemoveConsecutiveLineBreaks = sourceTemplate.RemoveConsecutiveLineBreaks && !sourceTemplate.IsFramework,
                     EmptyFolder = sourceTemplate.IsGereratePerModelDescription

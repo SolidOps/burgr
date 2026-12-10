@@ -1,6 +1,7 @@
 ﻿using SolidOps.Burgr.Core.Template;
 using SolidOps.SubZero;
 using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace SolidOps.Burgr.Core
 {
@@ -150,6 +151,25 @@ namespace SolidOps.Burgr.Core
             }
 
             return lst;
+        }
+
+        // Removes each region of the identifier with its whole lines, markers included, where
+        // RemoveRegions keeps the markers for the final clean-up: a marker that opens an iteration
+        // or a file would leave its indentation, or an empty line, behind.
+        public static string RemoveRegionLines(string content, string identifier)
+        {
+            var pattern = @"^[ \t]*" + Regex.Escape(GetStartLoopIdentifier(identifier)) + @"[ \t]*\r?\n"
+                + @".*?"
+                + @"^[ \t]*" + Regex.Escape(GetEndLoopIdentifier(identifier)) + @"[ \t]*(\r?\n|$)";
+            return Regex.Replace(content, pattern, string.Empty, RegexOptions.Multiline | RegexOptions.Singleline);
+        }
+
+        // Keeps the code of each region of the identifier and removes its marker lines whole.
+        public static string RemoveRegionMarkerLines(string content, string identifier)
+        {
+            var pattern = @"^[ \t]*(" + Regex.Escape(GetStartLoopIdentifier(identifier))
+                + "|" + Regex.Escape(GetEndLoopIdentifier(identifier)) + @")[ \t]*(\r?\n|$)";
+            return Regex.Replace(content, pattern, string.Empty, RegexOptions.Multiline);
         }
 
         // Empties each region of the identifier where it stands, markers kept: the same code

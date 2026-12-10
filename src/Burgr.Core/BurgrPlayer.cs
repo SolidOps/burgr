@@ -52,6 +52,10 @@ namespace SolidOps.Burgr.Core
         public string ToRemoveAtGenerationIdentifier { get; set; } = "to remove at generation";
         public string ToRemoveIfNoAPIIdentifier { get; set; } = "to remove if NO_API";
 
+        // What only a generated file carries, such as a header saying it is rewritten at each
+        // generation: a scaffolded file is ours, the region goes with its lines.
+        public const string ToRemoveIfScaffoldIdentifier = "to remove if SCAFFOLD";
+
     }
 
     public class BurgrPlayer : IDisposable
@@ -280,8 +284,15 @@ namespace SolidOps.Burgr.Core
 
                     fileContent = RemoveLoopIdentifiers(fileContent);
 
+                    // whole lines, once the loop markers are gone: the region usually opens a file or a
+                    // loop, whose first line shares the line of the loop marker when scaffolding (no
+                    // header line), and its own markers would leave empty lines
+                    fileContent = generatorSettings.Scaffold
+                        ? Utilities.RemoveRegionLines(fileContent, GeneratorSettings.ToRemoveIfScaffoldIdentifier)
+                        : Utilities.RemoveRegionMarkerLines(fileContent, GeneratorSettings.ToRemoveIfScaffoldIdentifier);
+
                     // once the loop markers are gone: the first line a loop writes shares the line of its marker until then
-                    fileContent = DuplicateLineCleaner.Clean(fileContent, fileResult.Value.DestinationLanguage);
+                    fileContent = DuplicateLineCleaner.Clean(fileContent, fileResult.Value.DestinationLanguage, fileResult.Value.CommentSyntax.Start);
 
                     if (fileResult.Value.RemoveConsecutiveLineBreaks)
                     {
@@ -349,7 +360,7 @@ namespace SolidOps.Burgr.Core
 
                     if (generatorSettings.Scaffold)
                     {
-                        if (!ShouldFileBeWritten(fileContent, result.DestinationLanguage))
+                        if (!ShouldFileBeWritten(fileContent, result.CommentSyntax))
                         {
                             continue;
                         }
@@ -396,7 +407,7 @@ namespace SolidOps.Burgr.Core
                         FileInfo info = new(filePath);
                         _ = Directory.CreateDirectory(info.DirectoryName);
 
-                        if (ShouldFileBeWritten(fileContent, result.DestinationLanguage))
+                        if (ShouldFileBeWritten(fileContent, result.CommentSyntax))
                         {
                             File.AppendAllText(filePath, fileContent);
                             if (!deletedFileContent.ContainsKey(filePath) || deletedFileContent[filePath] != fileContent)
@@ -466,14 +477,14 @@ namespace SolidOps.Burgr.Core
             return projectFiles;
         }
 
-        private bool ShouldFileBeWritten(string content, string language)
+        private bool ShouldFileBeWritten(string content, CommentSyntax comment)
         {
             if (content.Trim().Length == 0)
                 return false;
 
             foreach (var line in content.Split("\r\n"))
             {
-                if (!line.Trim().StartsWith(BaseGenerator.GetCommentMarkerStart(language), StringComparison.Ordinal))
+                if (!line.Trim().StartsWith(comment.Start, StringComparison.Ordinal))
                     return true;
             }
 
