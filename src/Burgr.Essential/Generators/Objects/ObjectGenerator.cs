@@ -66,6 +66,9 @@ public class ObjectGenerator : BaseBurgrGenerator, IGenerator
         if (model.Is("OnlyEvent") && !template.Is("OnlyEvent"))
             return "template not event";
 
+        if (template.Is("ListElement") && !model.Is("ListElement"))
+            return "model is not the element of a list navigation";
+
         if (template.Is("OnlyExposed") && !model.Is("Exposed"))
             return "model not exposed";
 
@@ -139,6 +142,11 @@ public class ObjectGenerator : BaseBurgrGenerator, IGenerator
             ? ObjectTemplateParser.TOREMOVEIFRULE
             : ObjectTemplateParser.TOREMOVEIFNORULE);
 
+        bool hasRemoveRule = model.GetChildren(RuleGenerator.Name).Any(r => r.Is("before_remove") || r.Is("after_remove"));
+        result = Utilities.RemoveRegions(result, hasRemoveRule
+            ? ObjectTemplateParser.TOREMOVEIFREMOVERULE
+            : ObjectTemplateParser.TOREMOVEIFNOREMOVERULE);
+
         if (!model.Is("TrackingChanges"))
         {
             result = Utilities.RemoveRegions(result, ObjectTemplateParser.TOREMOVEIFNOCHANGETRACKING);
@@ -196,6 +204,8 @@ public class ObjectGenerator : BaseBurgrGenerator, IGenerator
         result = result.Replace("_LIST_", string.Empty);
 
         result = result.Replace("_DOMAINTYPE_", conversionService.ConvertDomainType(model));
+
+        result = result.Replace("_KEYCOLUMNS_", model.Get("KeyColumns") ?? ConversionHelper.ConvertToPascalCase(model.Get("IdColumnName")));
 
         if (model.Is("ComposedId"))
         {
@@ -400,6 +410,8 @@ public class ObjectTemplateParser : ITemplateParser
     public const string TOREMOVEIFCOLLECTION = "to remove if COLLECTION";
     public const string TOREMOVEIFNORULE = "to remove if NO_RULE";
     public const string TOREMOVEIFRULE = "to remove if RULE";
+    public const string TOREMOVEIFNOREMOVERULE = "to remove if NO_REMOVE_RULE";
+    public const string TOREMOVEIFREMOVERULE = "to remove if REMOVE_RULE";
 
     public const string TOREMOVEIFNOCHANGETRACKING = "to remove if NO_CHANGE_TRACKING";
 
@@ -435,6 +447,8 @@ public class ObjectTemplateParser : ITemplateParser
         TOREMOVEIFCOLLECTION,
         TOREMOVEIFNORULE,
         TOREMOVEIFRULE,
+        TOREMOVEIFNOREMOVERULE,
+        TOREMOVEIFREMOVERULE,
         TOREMOVEIFNOCHANGETRACKING
     };
 
@@ -451,6 +465,8 @@ public class ObjectTemplateParser : ITemplateParser
         Options.Add(new TemplateOption() { Name = "Cacheable", Tag = "[CACHE]", });
         Options.Add(new TemplateOption() { Name = "ChangeTracking", Tag = "[CT]", });
         Options.Add(new TemplateOption() { Name = "OnlyExposed", Tag = "[EXP]", });
+        // element of a list navigation (->x[]), written through its parent
+        Options.Add(new TemplateOption() { Name = "ListElement", Tag = "[CH]", });
         // for dto used in component
         Options.Add(new TemplateOption() { Name = "Component", Tag = "[C]" });
     }

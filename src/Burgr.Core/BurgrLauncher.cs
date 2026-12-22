@@ -25,11 +25,11 @@ namespace SolidOps.Burgr.Core
         private static readonly string[] OptionNames =
         [
             "projectDir", "buildingDir", "dllFolderPath", "identityKeysType", "forcedPrefix",
-            "overrideDestination", "onlyOneDll", "templateSpecDirectory", "harness", "scaffold", "rewrite"
+            "overrideDestination", "onlyOneDll", "templateSpecDirectory", "harness", "scaffold", "rewrite", "reset"
         ];
 
         // options written without a value: --scaffold stands for --scaffold=true
-        private static readonly string[] FlagNames = ["scaffold", "rewrite"];
+        private static readonly string[] FlagNames = ["scaffold", "rewrite", "reset"];
 
         private static List<Assembly> referencedAssemblies = new List<Assembly>();
         public static int Launch(params string[] args)
@@ -207,6 +207,28 @@ namespace SolidOps.Burgr.Core
                 generatorTypeNames = new string[] {};
             }
 
+            var scaffold = ScaffoldOption(args);
+            var rewrite = RewriteOption(args);
+            if (rewrite != ScaffoldRewrite.None && !scaffold)
+            {
+                throw new ArgumentException($"--rewrite only applies to --scaffold: it rewrites the scaffolded files listed in {ScaffoldOutput.FileName}.");
+            }
+            var reset = ResetOption(args);
+            if (reset != ScaffoldReset.None)
+            {
+                if (!scaffold)
+                {
+                    throw new ArgumentException($"--reset only applies to --scaffold: it deletes the scaffolded files listed in {ScaffoldOutput.FileName}.");
+                }
+                if (rewrite != ScaffoldRewrite.None)
+                {
+                    throw new ArgumentException("--reset and --rewrite cannot be used together: --reset deletes the scaffolded files, and writes none.");
+                }
+                // neither models nor templates: burgr.output alone says what to delete
+                ScaffoldOutput.Read(Path.Combine(specsDirectory, ScaffoldOutput.FileName), buildingDir).Reset(reset);
+                return 0;
+            }
+
             templateSpecDirectory = TemplateSpecDirectoryOption(args, callerDirectory) ?? templateSpecDirectory;
             if (templateSpecDirectory == null)
             {
@@ -219,12 +241,6 @@ namespace SolidOps.Burgr.Core
             templates ??= manifest?.Templates ?? throw new ArgumentException($"No Templates in burgr.json nor in the {TemplateManifest.FileName} of {templateSpecDirectory}");
             generatorTypeNames ??= manifest?.Generators ?? DefaultGenerators;
 
-            var scaffold = ScaffoldOption(args);
-            var rewrite = RewriteOption(args);
-            if (rewrite != ScaffoldRewrite.None && !scaffold)
-            {
-                throw new ArgumentException($"--rewrite only applies to --scaffold: it rewrites the scaffolded files listed in {ScaffoldOutput.FileName}.");
-            }
             var harnessArg = args.FirstOrDefault(a => a.StartsWith("/harness:", StringComparison.Ordinal));
             if (harnessArg != null)
             {
@@ -323,6 +339,7 @@ namespace SolidOps.Burgr.Core
                 Tokens = manifest?.Tokens ?? new TemplateTokens(),
                 EnumType = manifest?.EnumType ?? new TemplateEnumType(),
                 SimpleTypeNames = manifest?.GetSimpleTypeNames() ?? SimpleTypeNames.FullName,
+                NullableReferenceTypes = manifest?.NullableReferenceTypes ?? true,
                 SqlTypes = manifest?.SqlTypes ?? new(),
                 ToRemoveAtGenerationIdentifier = toRemoveAtGenerationIdentifier,
                 ToRemoveIfNoAPIIdentifier = toRemoveIfNoAPIIdentifier
@@ -417,6 +434,18 @@ namespace SolidOps.Burgr.Core
                 "true" => ScaffoldRewrite.Unchanged,
                 "force" => ScaffoldRewrite.Force,
                 _ => throw new ArgumentException($"'{arg}': --rewrite takes no value, or true / false / force."),
+            };
+        }
+
+        private static ScaffoldReset ResetOption(string[] args)
+        {
+            var arg = args.FirstOrDefault(a => a.StartsWith("/reset:", StringComparison.Ordinal));
+            return arg?.Replace("/reset:", string.Empty) switch
+            {
+                null or "false" => ScaffoldReset.None,
+                "true" => ScaffoldReset.Unchanged,
+                "force" => ScaffoldReset.Force,
+                _ => throw new ArgumentException($"'{arg}': --reset takes no value, or true / false / force."),
             };
         }
 

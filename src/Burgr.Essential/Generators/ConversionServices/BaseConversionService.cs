@@ -396,15 +396,17 @@ public abstract class BaseConversionService : IConversionService
             }
             else
             {
+                // a nullable string is annotated only where nullable reference types are on
+                bool annotate = simpleType.IsValueType || GeneratorOptions.NullableReferenceTypes;
                 var keyword = Keyword(simpleType);
                 if (keyword != null)
                 {
-                    return model.Is("Null") ? keyword + "?" : keyword;
+                    return model.Is("Null") && annotate ? keyword + "?" : keyword;
                 }
                 var tmp = ConvertToPropertyType(typeName);
                 if (simpleType.IsValueType || simpleType == typeof(string))
                 {
-                    if (model.Is("Null"))
+                    if (model.Is("Null") && annotate)
                     {
                         return (GeneratorOptions.SimpleTypeNames == SimpleTypeNames.Keyword ? tmp : tmp.Replace("System.", "")) + "?";
                     }

@@ -372,6 +372,85 @@ public class ScaffoldTests
         });
     }
 
+    // a file scaffolded and left as written is deleted; a file edited by hand, or that
+    // scaffolding did not write, is kept, and so is its entry in burgr.output
+    [TestMethod]
+    public void ResetDeletesOnlyTheScaffoldedFilesLeftAsWritten()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var templates = CopyTemplates(work);
+            var specs = WriteSpecs(work, Model);
+            var domain = Path.Combine(work, "output", "Shop", "Domain");
+            var validators = Path.Combine(domain, "Validators");
+            Directory.CreateDirectory(validators);
+            File.WriteAllText(Path.Combine(validators, "ProductValidator.cs"), "hand-written");
+            File.AppendAllText(Path.Combine(specs, "model.yaml"), CategoryModel);
+            DeterminismTests.RunBurgr(specs, "--scaffold", "--templateSpecDirectory=" + templates);
+            File.WriteAllText(Path.Combine(domain, "Entity.cs"), "edited by hand");
+
+            var output = DeterminismTests.RunBurgr(specs, "--scaffold", "--reset");
+
+            Assert.IsFalse(File.Exists(Path.Combine(validators, "CategoryValidator.cs")));
+            StringAssert.Contains(output, "Delete file " + Path.Combine(validators, "CategoryValidator.cs"));
+            Assert.IsFalse(File.Exists(Path.Combine(domain, "ShopModel.cs")));
+            Assert.AreEqual("hand-written", File.ReadAllText(Path.Combine(validators, "ProductValidator.cs")));
+            Assert.AreEqual("edited by hand", File.ReadAllText(Path.Combine(domain, "Entity.cs")));
+            StringAssert.Contains(output, "Keep file edited by hand " + Path.Combine(domain, "Entity.cs"));
+            StringAssert.Contains(output, "--reset=force deletes them too");
+            var burgrOutput = File.ReadAllText(Path.Combine(specs, "burgr.output"));
+            StringAssert.Contains(burgrOutput, "\"Shop/Domain/Entity.cs\"");
+            Assert.IsFalse(burgrOutput.Contains("ShopModel.cs"), burgrOutput);
+        });
+    }
+
+    [TestMethod]
+    public void ResetForceDeletesTheFilesEditedByHandTheirEmptiedFoldersAndBurgrOutput()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var templates = CopyTemplates(work);
+            var specs = WriteSpecs(work, Model);
+            var outputDirectory = Path.Combine(work, "output");
+            Directory.CreateDirectory(outputDirectory);
+            DeterminismTests.RunBurgr(specs, "--scaffold", "--templateSpecDirectory=" + templates);
+            var validators = Path.Combine(outputDirectory, "Shop", "Domain", "Validators");
+            File.WriteAllText(Path.Combine(validators, "ProductValidator.cs"), "edited by hand");
+
+            DeterminismTests.RunBurgr(specs, "--scaffold", "--reset=force");
+
+            Assert.IsFalse(Directory.Exists(validators));
+            Assert.IsFalse(File.Exists(Path.Combine(specs, "burgr.output")));
+            // BuildingDirectory itself stays
+            Assert.IsTrue(Directory.Exists(outputDirectory));
+        });
+    }
+
+    [TestMethod]
+    [DataRow("--reset", "--reset only applies to --scaffold")]
+    [DataRow("--reset=all", "--reset takes no value, or true / false / force")]
+    [DataRow("--rewrite", "--reset and --rewrite cannot be used together")]
+    public void ResetOutsideScaffoldingWithRewriteOrWithAnUnknownValueIsRefused(string option, string message)
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var templates = CopyTemplates(work);
+            var specs = WriteSpecs(work, Model);
+            DeterminismTests.RunBurgr(specs, "--scaffold", "--templateSpecDirectory=" + templates);
+            var options = option switch
+            {
+                "--reset" => new[] { option },
+                "--rewrite" => new[] { "--scaffold", "--reset", option },
+                _ => new[] { "--scaffold", option },
+            };
+
+            var (_, output) = DeterminismTests.StartBurgr(specs, [.. options, "--templateSpecDirectory=" + templates]);
+
+            StringAssert.Contains(output, message);
+            Assert.IsTrue(File.Exists(Path.Combine(work, "output", "Shop", "Domain", "ShopModel.cs")));
+        });
+    }
+
     private static void ChangeValidatorTemplate(string templates, string modifier = "public")
     {
         File.WriteAllText(Path.Combine(templates, "Domain", "Validator.cs.tpl"), ValidatorTemplate.Replace("public class", modifier + " sealed class"));

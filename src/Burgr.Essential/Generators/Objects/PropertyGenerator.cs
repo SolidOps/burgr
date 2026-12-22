@@ -163,6 +163,16 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
             return "navigation has a back link";
         }
 
+        if (!model.Is("ParentLink") && template.Is("ParentLink"))
+        {
+            return "property is not the parent link";
+        }
+
+        if (model.Is("ParentLink") && template.Is("NonParentLink"))
+        {
+            return "property is the parent link";
+        }
+
         if (!HasJoin(model) && template.Is("Join"))
         {
             return "navigation has no join";
@@ -739,6 +749,9 @@ public class PropertyTemplateParser : ITemplateParser
         // - navigation with a back link (and no join)
         Options.Add(new TemplateOption() { Name = "BackLink", Tag = "[BL]", });
         Options.Add(new TemplateOption() { Name = "NonBackLink", Tag = "[NBL]", });
+        // - child's reference to the parent of a list navigation
+        Options.Add(new TemplateOption() { Name = "ParentLink", Tag = "[PL]", });
+        Options.Add(new TemplateOption() { Name = "NonParentLink", Tag = "[NPL]", });
         // - navigation with a join
         Options.Add(new TemplateOption() { Name = "Join", Tag = "[JN]", });
         Options.Add(new TemplateOption() { Name = "NonJoin", Tag = "[NJN]", });

@@ -22,6 +22,9 @@ namespace SolidOps.Burgr.Core
         // "FullName" (System.String, by default) or "Keyword" (string): how burgr writes the C#
         // type of a simple property
         public string SimpleTypeNames { get; set; }
+        // false: no "?" on a nullable string, for C# projects without nullable reference types,
+        // where the annotation is a warning (CS8632); the column stays nullable. True by default.
+        public bool? NullableReferenceTypes { get; set; }
         // SQL Server column types written by _SQLTYPE_ in place of the defaults, by YAML type name
         // or "enum": { "datetime": "DATETIME", "string": "VARCHAR({size})" }
         public Dictionary<string, string> SqlTypes { get; set; }

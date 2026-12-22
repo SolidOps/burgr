@@ -43,6 +43,7 @@ public class CompositeKeyTests
         var model = objects["category_product"];
         Assert.IsTrue(model.Is("ComposedId"));
         Assert.AreEqual("id_category|product_id", model.Get("IdColumnName"));
+        Assert.AreEqual("CategoryId, ProductId", model.Get("KeyColumns"));
 
         var properties = model.GetChildren(PropertyGenerator.Name).ToDictionary(p => p.Name);
         Assert.IsTrue(properties["category"].Is("Key"));
@@ -65,6 +66,7 @@ public class CompositeKeyTests
             """);
 
         Assert.IsTrue(objects["product_opening"].Is("ComposedId"));
+        Assert.AreEqual("ProductId, Day", objects["product_opening"].Get("KeyColumns"));
     }
 
     [TestMethod]

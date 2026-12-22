@@ -175,6 +175,7 @@ The code generated from the Mini set is yours: its templates are under
 ```sh
 dotnet burgr specs/ --scaffold              # write the files that do not exist yet
 dotnet burgr specs/ --scaffold --rewrite    # also bring untouched ones up to date
+dotnet burgr specs/ --scaffold --reset      # delete untouched ones, to start over
 ```
 
 By default the generated files belong to burgr: rewritten at each run, never edited.
@@ -186,10 +187,10 @@ hand:
   `.f` too), whatever `burgr.json` says, and carry no region marker comments nor
   `// VALIDATION RULE - …` lines, nor what a template puts in `#region to remove if
   SCAFFOLD` (a header saying that the file is generated, for instance);
-- an existing file is never deleted, nor rewritten without `--rewrite`: it is listed as
-  skipped. After a model change, a new run writes only the new files (a new entity's
-  per-model files, for instance); what changes in an existing one (a `DbSet` in the
-  `DbContext`) is yours to add;
+- an existing file is never deleted without `--reset`, nor rewritten without `--rewrite`:
+  it is listed as skipped. After a model change, a new run writes only the new files (a new
+  entity's per-model files, for instance); what changes in an existing one (a `DbSet` in
+  the `DbContext`) is yours to add;
 - `burgr.output`, written next to `burgr.json`, lists the files scaffolding wrote (relative
   to `BuildingDirectory`) with the SHA-256 of what it wrote. An entry stays while its file
   exists, even when a run's `Templates` do not produce it. Commit it: it is how `--rewrite`
@@ -198,6 +199,11 @@ hand:
   follow the templates; one edited by hand is skipped and listed. `--rewrite=force`
   rewrites those too. A file absent from `burgr.output` (written by hand, or scaffolded
   before it existed) is never rewritten. `--rewrite` without `--scaffold` is refused;
+- `--reset` deletes the files of `burgr.output` still as burgr wrote them, then the folders
+  left empty under `BuildingDirectory`, and writes nothing: it reads neither models nor
+  templates. One edited by hand is kept and listed, with its entry; `--reset=force` deletes
+  those too. `burgr.output` goes once it lists no file. A file absent from it is never
+  deleted. `--reset` without `--scaffold`, or with `--rewrite`, is refused;
 - a hand-written part of a partial class named after its generated part
   (`UMDbContext.cs` next to `UMDbContext.g.cs`) blocks it: rename it before scaffolding;
 - two templates whose files would get the same plain name are refused;
@@ -539,6 +545,7 @@ optional:
 | `Tokens` | Names of the [module tokens](#module-tokens) used by the set's templates. |
 | `EnumType` | How burgr names an enum it writes itself, in a method parameter for instance: `<module namespace><Prefix><Name><Suffix>`. `{ "Prefix": ".Contracts.Enums.", "Suffix": "Enum" }` by default; Onion uses `{ "Prefix": ".Domain.", "Suffix": "" }`. |
 | `SimpleTypeNames` | How burgr writes the C# type of a simple property (`_SIMPLE__TYPE_`, `_DEFAULT_VALUE_`): `FullName` (`System.String`, `default(System.Int32)`), by default, or `Keyword` (`string`, `default(int)`, `string?`). A type without a keyword keeps its full name, nullable or not (`System.DateTime`, `System.TimeSpan?`). |
+| `NullableReferenceTypes` | `false` for C# projects without nullable reference types, where `string?` is a warning (CS8632): a nullable string is written `string`, its column stays nullable. Nullable value types keep their `?` (`int?`). `true` by default. |
 | `SqlTypes` | SQL Server column types written by `_SQLTYPE_` in place of the defaults, by YAML type name or `enum`: `{ "datetime": "DATETIME", "timespan": "TIME (7)", "string": "VARCHAR({size})" }`. `{size}` is the field size (`MAX` for `text`). |
 
 Template sets published on NuGet carry the `burgr-templates` tag.
@@ -588,9 +595,9 @@ takes that of `destination_language` (`--` for `MySQL`, `<!-- … -->` for `HTML
 
 Filters narrow what a loop matches. Multiple filters are **AND**-ed; prefix with `!` to negate.
 
-**Model filters:** `[AG]` aggregate root · `[EN]` entity · `[TR]` transient · `[VO]` value object · `[CT]` change-tracked · `[C]` has component · `[R]` has resources
+**Model filters:** `[AG]` aggregate root · `[EN]` entity · `[TR]` transient · `[VO]` value object · `[CT]` change-tracked · `[C]` has component · `[R]` has resources · `[CH]` element of a list navigation (`->x[]`), to write it through its parent
 
-**Property filters:** `[S]` simple type · `[E]` enum · `[M]` model ref · `[R]` external ref · `[NO]` normal · `[CA]` calculated · `[NP]` non-persisted · `[N]` nullable · `[NN]` non-nullable · `[AR]` array · `[NAR]` not array · `[SNA]` single nav · `[LNA]` list nav · `[SY]` / `[NSY]` synchronized nav or not · `[K]` / `[NK]` part of the composite key or not · `[BL]` / `[NBL]` list navigation with a `back_link_navigation` (and no `join_navigation`) or not · `[JN]` / `[NJN]` list navigation with a `join_navigation` or not
+**Property filters:** `[S]` simple type · `[E]` enum · `[M]` model ref · `[R]` external ref · `[NO]` normal · `[CA]` calculated · `[NP]` non-persisted · `[N]` nullable · `[NN]` non-nullable · `[AR]` array · `[NAR]` not array · `[SNA]` single nav · `[LNA]` list nav · `[SY]` / `[NSY]` synchronized nav or not · `[K]` / `[NK]` part of the composite key or not · `[BL]` / `[NBL]` list navigation with a `back_link_navigation` (and no `join_navigation`) or not · `[JN]` / `[NJN]` list navigation with a `join_navigation` or not · `[PL]` / `[NPL]` the child's reference to the parent of a list navigation (the only reference to the parent, or the one `back_link_navigation` names) or not
 
 ```csharp
 #region foreach MODEL[AG][EN]
@@ -619,6 +626,7 @@ public partial class _CLASSNAME_
 | `NO_LABEL` / `LABEL` | Model has no / has a label field |
 | `NO_COLLECTION` / `COLLECTION` | Model has no / has a list navigation (`->child[]`, `~>child[]`) |
 | `NO_RULE` / `RULE` | Model declares no / at least one rule (`rules:`) |
+| `NO_REMOVE_RULE` / `REMOVE_RULE` | Model declares no / at least one `before_remove` or `after_remove` rule: a remove that runs rules loads the entity first |
 | `NO_CHANGE_TRACKING` | Model has no change tracking |
 | `PRIVATE_ID` | Entity has a private identity |
 | `COMPOSED_ID` / `NOT_COMPOSED_ID` | Model has / has no composite `key` |
@@ -649,6 +657,7 @@ Use `#region to remove at generation` for placeholder code that should always be
 | `_ISNULL_` | `?` when nullable, empty otherwise |
 | `_LABEL_` | Value of the `is_label` property |
 | `_KEYINDEX_` | Position (from 0) of a `[K]` property in the composite key |
+| `_KEYCOLUMNS_` | Key members of the model, in key order, joined by `, `: `CategoryId, Day` for `key: [category, day]` (`FooId` for a reference), `Id` (or the PascalCase `id_column_name`) without a key. For a primary key list, where a `PROPERTY[K]` loop would leave a trailing comma |
 | `IDCOLUMNNAME` | `id_column_name` of the model |
 | `_LISTRIGHT_` / `_DETAILSRIGHT_` | `mandatory_right` of the `list` / `details` component |
 | `_DESCRIPTION_` | In a `PROPERTY` or `RULE` loop: the end-of-line comment of its line in the model, empty without one. As written, without escaping: in C#, put it in a `//` comment rather than an XML doc comment, where `<` or `&` would break it |

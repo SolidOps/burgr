@@ -52,6 +52,9 @@
 
         public static SimpleTypeNames SimpleTypeNames { get; set; }
 
+        // false: a nullable string is written string, not string? (C# without nullable reference types)
+        public static bool NullableReferenceTypes { get; set; } = true;
+
         // SQL Server column types replacing the defaults of _SQLTYPE_, by YAML type name or "enum"
         public static Dictionary<string, string> SqlTypes { get; set; } = new();
     }

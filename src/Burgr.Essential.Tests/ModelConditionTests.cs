@@ -103,6 +103,45 @@ public class ModelConditionTests
         Assert.IsFalse(stockMove.Contains("partial"), stockMove);
     }
 
+    private const string RemoveRulesModel = """
+        burgr-model-version: 1.0.0
+
+        aggregate_roots:
+          product:
+            properties:
+              name:
+            rules:
+              before_add:
+                - check_stock
+          stock_move:
+            properties:
+              quantity: int
+            rules:
+              after_remove:
+                - restore_stock
+        """;
+
+    [TestMethod]
+    public void OnlyTheCodeMatchingTheRemoveRulesIsKept()
+    {
+        var (product, stockMove) = Generate("""
+            #region foreach MODEL[AG]
+            class CLASSNAME
+            #region to remove if NO_REMOVE_RULE
+            loaded before delete
+            #endregion to remove if NO_REMOVE_RULE
+            #region to remove if REMOVE_RULE
+            deleted directly
+            #endregion to remove if REMOVE_RULE
+            #endregion foreach MODEL
+            """, RemoveRulesModel);
+
+        StringAssert.Contains(product, "deleted directly");
+        Assert.IsFalse(product.Contains("loaded before delete"), product);
+        StringAssert.Contains(stockMove, "loaded before delete");
+        Assert.IsFalse(stockMove.Contains("deleted directly"), stockMove);
+    }
+
     private const string ComponentsModel = """
         burgr-model-version: 1.0.0
 

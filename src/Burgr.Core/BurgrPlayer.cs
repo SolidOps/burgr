@@ -47,6 +47,8 @@ namespace SolidOps.Burgr.Core
 
         public SimpleTypeNames SimpleTypeNames { get; set; }
 
+        public bool NullableReferenceTypes { get; set; } = true;
+
         public Dictionary<string, string> SqlTypes { get; set; } = new();
 
         public string ToRemoveAtGenerationIdentifier { get; set; } = "to remove at generation";
@@ -114,6 +116,7 @@ namespace SolidOps.Burgr.Core
             GeneratorOptions.EnumTypePrefix = generatorSettings.EnumType.Prefix ?? string.Empty;
             GeneratorOptions.EnumTypeSuffix = generatorSettings.EnumType.Suffix ?? string.Empty;
             GeneratorOptions.SimpleTypeNames = generatorSettings.SimpleTypeNames;
+            GeneratorOptions.NullableReferenceTypes = generatorSettings.NullableReferenceTypes;
             GeneratorOptions.SqlTypes = generatorSettings.SqlTypes ?? new();
 
             GeneratorOptions.Scaffold = generatorSettings.Scaffold;

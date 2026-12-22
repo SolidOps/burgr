@@ -65,6 +65,7 @@ public class ObjectModelParser : BaseYamlModelParser, IModelParser
         }
 
         CheckCompositeKeyReferences(modelsRepository);
+        SetParentLinks(modelsRepository);
     }
 
     #region Object
@@ -835,6 +836,8 @@ public class ObjectModelParser : BaseYamlModelParser, IModelParser
         descriptor.Set("ComposedId", "true");
         // read by the MySQL scripts, which already split it on '|'
         descriptor.Set("IdColumnName", string.Join("|", keyProperties.Select(p => p.Get("ColumnName"))));
+        // _KEYCOLUMNS_: the C# names of the key members (FooId for a reference), for a key list in any SQL dialect
+        descriptor.Set("KeyColumns", string.Join(", ", keyProperties.Select(p => p.Get("IdPropertyName") ?? p.Get("PropertyName"))));
     }
 
     // A persisted reference to an object with a composite key would need a multi-column
@@ -856,6 +859,48 @@ public class ObjectModelParser : BaseYamlModelParser, IModelParser
                     throw new Exception($"{model.Name}.{property.Name}: {related.Name} has a composite key and cannot be referenced");
             }
         }
+    }
+
+    // A list navigation (->child[]) finds its children by their reference to the parent. That
+    // reference is the child's parent link (ParentLink, property [PL]) and the child is a list
+    // element (ListElement, model [CH]), so that templates can write the children through the
+    // parent. With several references to the parent, back_link_navigation names the link; a
+    // join navigation has none.
+    private static void SetParentLinks(ModelDescriptionsRepository modelsRepository)
+    {
+        foreach (var parent in modelsRepository.modelDescriptions.Values
+            .SelectMany(d => d.ModelDescriptors)
+            .Where(m => m.DescriptorType == ObjectGenerator.Name))
+        {
+            var navigations = parent.GetChildren(PropertyGenerator.Name)
+                .Where(p => p.Get("SpecialType") == SpecialType.Navigation.ToString()
+                    && p.Is("List")
+                    && p.Get("JoinNavigation") == null);
+            foreach (var navigation in navigations)
+            {
+                var child = navigation.GetRelated("Object");
+                if (child == null)
+                    continue;
+                child.Set("ListElement", "true");
+
+                var references = child.GetChildren(PropertyGenerator.Name)
+                    .Where(p => p.Get("PropertyType") == "Model"
+                        && !p.Is("List")
+                        && (p.Get("SpecialType") == null || p.Get("SpecialType") == SpecialType.DBAlias.ToString())
+                        && IsSameObject(p.GetRelated("Object"), parent))
+                    .ToList();
+                var backLink = navigation.Get("BackLinkNavigation");
+                var link = backLink != null
+                    ? references.SingleOrDefault(p => p.Name == backLink)
+                    : references.Count == 1 ? references[0] : null;
+                link?.Set("ParentLink", "true");
+            }
+        }
+    }
+
+    private static bool IsSameObject(ModelDescriptor a, ModelDescriptor b)
+    {
+        return a != null && a.Name == b.Name && a.FullModuleName == b.FullModuleName;
     }
 
     private void SetMultipleUniqueConstraint(string name, Property prop, ModelDescriptor property, string parentName, BaseObject parent, ModelDescriptor modelObject)
