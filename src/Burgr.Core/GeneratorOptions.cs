@@ -32,6 +32,14 @@
 
         public static Dictionary<string, string[]> ExternalModuleTransients { get; set; } = new();
 
+        // Tables of external objects, by module then object name, from ExternalModules.<module>.Tables
+        public static Dictionary<string, Dictionary<string, string>> ExternalModuleTables { get; set; } = new();
+
+        public static string GetExternalTableName(string fullModuleName, string objectName)
+        {
+            return ExternalModuleTables.TryGetValue(fullModuleName, out var tables) && tables.TryGetValue(objectName, out var table) ? table : null;
+        }
+
         public static bool IsExternalTransient(string fullModuleName, string objectName)
         {
             return ExternalModuleTransients.TryGetValue(fullModuleName, out var transients) && transients.Contains(objectName);

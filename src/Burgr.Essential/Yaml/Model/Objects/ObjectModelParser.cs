@@ -66,6 +66,7 @@ public class ObjectModelParser : BaseYamlModelParser, IModelParser
 
         CheckCompositeKeyReferences(modelsRepository);
         SetParentLinks(modelsRepository);
+        CheckColumns(modelsRepository);
     }
 
     #region Object
@@ -790,6 +791,11 @@ public class ObjectModelParser : BaseYamlModelParser, IModelParser
         baseProp.Set("Private", property.is_private.ToString());
         baseProp.Set("ReadOnly", property.is_readonly.ToString());
         baseProp.Set("IdColumnName", property.id_column_name);
+        if (property.is_disabled)
+        {
+            baseProp.Set("Disabled", "true");
+        }
+        baseProp.Set("ColumnOrder", property.column_order?.ToString(CultureInfo.InvariantCulture));
     }
 
     // Composite key: the object has no persisted Id; its identity is the key properties joined
@@ -895,6 +901,79 @@ public class ObjectModelParser : BaseYamlModelParser, IModelParser
                     : references.Count == 1 ? references[0] : null;
                 link?.Set("ParentLink", "true");
             }
+        }
+    }
+
+    // is_disabled keeps a column in the table only: it must be a column, and nothing written
+    // outside the PROPERTY loops (label, unique, queryable, key, navigation) may need it.
+    // column_order orders the columns: on a column only, each value once per object.
+    private static void CheckColumns(ModelDescriptionsRepository modelsRepository)
+    {
+        var objects = modelsRepository.modelDescriptions.Values
+            .SelectMany(d => d.ModelDescriptors)
+            .Where(m => m.DescriptorType == ObjectGenerator.Name)
+            .ToList();
+
+        // properties a navigation finds its children by, named by back_link_navigation or join_navigation
+        var navigationLinks = new HashSet<(ModelDescriptor Object, string Property)>();
+        foreach (var model in objects)
+        {
+            foreach (var navigation in model.GetChildren(PropertyGenerator.Name).Where(p => p.Get("SpecialType") == SpecialType.Navigation.ToString()))
+            {
+                var child = navigation.GetRelated("Object");
+                foreach (var link in new[] { navigation.Get("BackLinkNavigation"), navigation.Get("JoinNavigation") }.Where(l => l != null))
+                {
+                    navigationLinks.Add((model, link));
+                    if (child != null)
+                        navigationLinks.Add((child, link));
+                }
+            }
+        }
+
+        foreach (var model in objects)
+        {
+            var properties = model.GetChildren(PropertyGenerator.Name);
+            var coMembers = properties
+                .Where(p => p.Is("MultipleUniqueConstraint"))
+                .SelectMany(p => p.GetList("UniqueConstraintAdditionalMembers"))
+                .ToHashSet();
+
+            foreach (var property in properties)
+            {
+                string specialType = property.Get("SpecialType");
+                bool isColumn = (specialType == null || specialType == SpecialType.DBAlias.ToString()) && !property.Is("List");
+                string name = $"{model.Name}.{property.Name}";
+
+                if (property.Get("ColumnOrder") != null && !isColumn)
+                    throw new Exception($"column_order is only for a column, {name} is not one (navigation, calculated, non persisted or list)");
+
+                if (!property.Is("Disabled"))
+                    continue;
+
+                if (!isColumn)
+                    throw new Exception($"is_disabled is only for a column, {name} is not one (navigation, calculated, non persisted or list)");
+                if (!property.Is("Null") && string.IsNullOrEmpty(property.Get("DefaultValue")))
+                    throw new Exception($"disabled property {name} is not nullable and has no default_value: its column would get no value on insert");
+                if (property.Is("Label"))
+                    throw new Exception($"disabled property {name} cannot be the label");
+                if (property.Is("Unique"))
+                    throw new Exception($"disabled property {name} cannot be unique");
+                if (property.Is("Queryable"))
+                    throw new Exception($"disabled property {name} cannot be queryable");
+                if (property.Is("MultipleUniqueConstraint") || coMembers.Contains(property.Name))
+                    throw new Exception($"disabled property {name} cannot be part of a multiple_unique_constraint_with");
+                if (property.Is("Key"))
+                    throw new Exception($"disabled property {name} cannot be part of the key");
+                if (property.Is("ParentLink") || navigationLinks.Contains((model, property.Name)))
+                    throw new Exception($"disabled property {name} cannot be the link of a navigation (parent link, back_link_navigation or join_navigation)");
+            }
+
+            var duplicate = properties
+                .Where(p => p.Get("ColumnOrder") != null)
+                .GroupBy(p => p.Get<int?>("ColumnOrder"))
+                .FirstOrDefault(g => g.Count() > 1);
+            if (duplicate != null)
+                throw new Exception($"column_order {duplicate.Key} is given to more than one property of {model.Name}: {string.Join(", ", duplicate.Select(p => p.Name))}");
         }
     }
 

@@ -105,6 +105,10 @@ public class Property
     public bool is_readonly { get; set; }
     public string id_column_name { get; set; }
     public string multiple_unique_constraint_with { get; set; }
+    // A column kept in the table but no longer used: left out of PROPERTY loops without [DIS].
+    public bool is_disabled { get; set; }
+    // Position of the column in PROPERTY loops; properties without it come after, in YAML order.
+    public int? column_order { get; set; }
 }
 
 public class MethodApiDescription : ApiDescription

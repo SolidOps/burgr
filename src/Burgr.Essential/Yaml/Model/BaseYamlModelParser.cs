@@ -57,6 +57,8 @@ public class BaseYamlModelParser : BaseModelParser
         };
         var domainType = GeneratorOptions.IsExternalTransient(typeInfo.ModuleName, typeInfo.Name) ? DomainType.Transient : DomainType.Aggregate;
         related.Set("DomainType", domainType.ToString());
+        // the table of an external object, when burgr.json names it: _SQLREFTABLE_
+        related.Set("ExternalTableName", GeneratorOptions.GetExternalTableName(typeInfo.ModuleName, typeInfo.Name));
         return related;
     }
 

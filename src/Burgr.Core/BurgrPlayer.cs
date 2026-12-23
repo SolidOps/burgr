@@ -16,6 +16,7 @@ namespace SolidOps.Burgr.Core
         public string IdentityKeysType { get; set; } = "Guid";
         public Dictionary<string, string> ExternalModuleKeysTypes { get; set; } = new();
         public Dictionary<string, string[]> ExternalModuleTransients { get; set; } = new();
+        public Dictionary<string, Dictionary<string, string>> ExternalModuleTables { get; set; } = new();
         public string ForcedPrefix { get; set; }
         public bool ZeroIsNoReference { get; set; }
         public string OverrideDestination { get; set; }
@@ -143,6 +144,15 @@ namespace SolidOps.Burgr.Core
             GeneratorOptions.IdentityKeysType = settings.IdentityKeysType;
             GeneratorOptions.ExternalModuleKeysTypes = settings.ExternalModuleKeysTypes;
             GeneratorOptions.ExternalModuleTransients = settings.ExternalModuleTransients;
+            foreach (var (module, tables) in settings.ExternalModuleTables)
+            {
+                var empty = tables.Where(t => string.IsNullOrWhiteSpace(t.Value)).Select(t => t.Key).ToList();
+                if (empty.Count > 0)
+                {
+                    throw new ArgumentException($"Tables of the external module {module}: no table name for {string.Join(", ", empty)}");
+                }
+            }
+            GeneratorOptions.ExternalModuleTables = settings.ExternalModuleTables;
             GeneratorOptions.ForcedPrefix = settings.ForcedPrefix;
             GeneratorOptions.ZeroIsNoReference = settings.ZeroIsNoReference;
 
@@ -245,6 +255,8 @@ namespace SolidOps.Burgr.Core
             Dictionary<string, string> deletedFileContent = new Dictionary<string, string>();
             List<string> skippedFiles = new List<string>();
             List<string> editedFiles = new List<string>();
+            List<string> customRegionFiles = new List<string>();
+            List<string> customRegionErrors = new List<string>();
             ScaffoldOutput scaffoldOutput = generatorSettings.Scaffold ? ScaffoldOutput.Read(generatorSettings.ScaffoldOutputPath, generatorSettings.BuildingDirectory) : null;
             Dictionary<string, string> folderProjectFiles = GetFolderProjectFiles(moduleGenerationResults);
 
@@ -293,6 +305,27 @@ namespace SolidOps.Burgr.Core
                     fileContent = generatorSettings.Scaffold
                         ? Utilities.RemoveRegionLines(fileContent, GeneratorSettings.ToRemoveIfScaffoldIdentifier)
                         : Utilities.RemoveRegionMarkerLines(fileContent, GeneratorSettings.ToRemoveIfScaffoldIdentifier);
+
+                    bool hasCustomRegions = HasCustomRegions(fileResult.Key, fileContent);
+                    if (hasCustomRegions)
+                    {
+                        try
+                        {
+                            if (generatorSettings.Scaffold)
+                            {
+                                _ = CustomRegions.Parse(fileContent);
+                            }
+                            else
+                            {
+                                fileContent = CustomRegions.RemoveMarkerLines(fileContent);
+                            }
+                        }
+                        catch (CustomRegionException e)
+                        {
+                            customRegionErrors.Add($"{new FileInfo(fileResult.Key).FullName}, generated content {e.Message}");
+                            continue;
+                        }
+                    }
 
                     // once the loop markers are gone: the first line a loop writes shares the line of its marker until then
                     fileContent = DuplicateLineCleaner.Clean(fileContent, fileResult.Value.DestinationLanguage, fileResult.Value.CommentSyntax.Start);
@@ -367,6 +400,8 @@ namespace SolidOps.Burgr.Core
                         {
                             continue;
                         }
+                        // the registry hashes the file as the templates write it, default bodies included
+                        string templateContent = fileContent;
                         string message = $"Create file {filePath}";
                         if (File.Exists(filePath))
                         {
@@ -376,22 +411,54 @@ namespace SolidOps.Burgr.Core
                                 Console.WriteLine($"Skip existing file {filePath}");
                                 continue;
                             }
-                            if (generatorSettings.Rewrite == ScaffoldRewrite.Unchanged && !scaffoldOutput.IsUnchanged(filePath))
+                            string existingContent = File.ReadAllText(filePath);
+                            IReadOnlyList<CustomRegion> existingRegions = [];
+                            if (HasCustomRegions(filePath, existingContent))
+                            {
+                                try
+                                {
+                                    existingRegions = CustomRegions.Parse(existingContent);
+                                }
+                                catch (CustomRegionException e)
+                                {
+                                    customRegionFiles.Add(filePath);
+                                    Console.WriteLine($"Skip file with a malformed custom region {filePath}, {e.Message}");
+                                    continue;
+                                }
+                            }
+                            if (generatorSettings.Rewrite == ScaffoldRewrite.Unchanged && !scaffoldOutput.IsUnchangedOutsideCustomRegions(filePath, existingContent))
                             {
                                 editedFiles.Add(filePath);
                                 Console.WriteLine($"Skip file edited by hand {filePath}");
                                 continue;
                             }
-                            if (File.ReadAllText(filePath) == fileContent)
+                            if (existingRegions.Count > 0)
                             {
-                                scaffoldOutput.Record(filePath);
+                                CustomRegionMerge merge = CustomRegions.Merge(fileContent, existingRegions);
+                                fileContent = merge.Content;
+                                if (merge.Orphans.Count > 0)
+                                {
+                                    string orphans = string.Join(", ", merge.Orphans.Select(r => r.Name));
+                                    if (generatorSettings.Rewrite == ScaffoldRewrite.Unchanged)
+                                    {
+                                        customRegionFiles.Add(filePath);
+                                        Console.WriteLine($"Skip file with custom regions the templates no longer write {filePath}: {orphans}");
+                                        continue;
+                                    }
+                                    fileContent = CustomRegions.AppendOrphans(fileContent, merge.Orphans);
+                                    Console.WriteLine($"Keep at the end of the file the custom regions the templates no longer write {filePath}: {orphans}");
+                                }
+                            }
+                            if (existingContent == fileContent)
+                            {
+                                scaffoldOutput.Record(filePath, templateContent, hasCustomRegions);
                                 continue;
                             }
                             message = $"Rewrite file {filePath}";
                         }
                         _ = Directory.CreateDirectory(new FileInfo(filePath).DirectoryName);
                         File.WriteAllText(filePath, fileContent);
-                        scaffoldOutput.Record(filePath);
+                        scaffoldOutput.Record(filePath, templateContent, hasCustomRegions);
                         Console.WriteLine(message);
                         continue;
                     }
@@ -442,7 +509,22 @@ namespace SolidOps.Burgr.Core
             {
                 Console.WriteLine($"{editedFiles.Count} file(s) edited by hand skipped: --rewrite=force rewrites them too.");
             }
+            if (customRegionFiles.Count > 0)
+            {
+                Console.WriteLine($"{customRegionFiles.Count} file(s) skipped for their custom regions: fix them by hand, or --rewrite=force keeps the regions the templates no longer write at the end of the file.");
+            }
             scaffoldOutput?.Save();
+
+            if (customRegionErrors.Count > 0)
+            {
+                throw new InvalidOperationException("Malformed custom region in the templates, file(s) not written:" + Environment.NewLine + string.Join(Environment.NewLine, customRegionErrors));
+            }
+        }
+
+        // C# only: #region is a C# directive
+        private static bool HasCustomRegions(string filePath, string content)
+        {
+            return filePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && CustomRegions.Has(content);
         }
 
         // a folder that already holds a project (.csproj, .sqlproj…), under another name, is that project

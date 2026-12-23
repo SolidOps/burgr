@@ -1,3 +1,4 @@
+using SolidOps.Burgr.Core;
 using System.Text.RegularExpressions;
 
 namespace SolidOps.Burgr.Essential.Tests;
@@ -449,6 +450,289 @@ public class ScaffoldTests
             StringAssert.Contains(output, message);
             Assert.IsTrue(File.Exists(Path.Combine(work, "output", "Shop", "Domain", "ShopModel.cs")));
         });
+    }
+
+    // a region per rule, named after it, written with its default body and kept with its markers
+    [TestMethod]
+    public void CustomRegionsAreScaffoldedWithTheirDefaultBodyAndMarkers()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var (specs, templates, service) = ScaffoldCustomRegions(work);
+
+            Assert.AreEqual(CustomService("public class", "CheckName", "CheckSize"), File.ReadAllText(service));
+            var burgrOutput = ReadBurgrOutput(specs);
+            CollectionAssert.AreEqual(new[] { "Shop/Domain/Services/ProductService.cs" }, burgrOutput.GetProperty("Skeletons").EnumerateObject().Select(p => p.Name).ToArray());
+            Assert.IsTrue(burgrOutput.GetProperty("Files").TryGetProperty("Shop/Domain/Services/ProductService.cs", out _));
+        });
+    }
+
+    [TestMethod]
+    public void RewriteKeepsTheBodiesOfCustomRegionsAndWritesNewOnesWithTheirDefaultBody()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var (specs, templates, service) = ScaffoldCustomRegions(work);
+            FillCustomRegion(service, "CheckName");
+            ChangeServiceTemplate(templates);
+            File.WriteAllText(Path.Combine(specs, "model.yaml"), RuleModel("check_name", "check_size", "check_code"));
+
+            var output = DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite", "--templateSpecDirectory=" + templates);
+
+            StringAssert.Contains(output, "Rewrite file " + service);
+            Assert.AreEqual(Filled(CustomService("public sealed class", "CheckName", "CheckSize", "CheckCode"), "CheckName"), File.ReadAllText(service));
+
+            // the region filled by hand leaves the file unchanged outside of its regions
+            output = DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite", "--templateSpecDirectory=" + templates);
+
+            Assert.IsFalse(output.Contains(service), output);
+            Assert.AreEqual(Filled(CustomService("public sealed class", "CheckName", "CheckSize", "CheckCode"), "CheckName"), File.ReadAllText(service));
+        });
+    }
+
+    [TestMethod]
+    public void RewriteSkipsAFileEditedOutsideItsCustomRegionsAndForceRewritesItKeepingThem()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var (specs, templates, service) = ScaffoldCustomRegions(work);
+            FillCustomRegion(service, "CheckSize");
+            var edited = "// edited outside the regions\r\n" + File.ReadAllText(service);
+            File.WriteAllText(service, edited);
+            ChangeServiceTemplate(templates);
+
+            var output = DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite", "--templateSpecDirectory=" + templates);
+
+            StringAssert.Contains(output, "Skip file edited by hand " + service);
+            Assert.AreEqual(edited, File.ReadAllText(service));
+
+            output = DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite=force", "--templateSpecDirectory=" + templates);
+
+            StringAssert.Contains(output, "Rewrite file " + service);
+            Assert.AreEqual(Filled(CustomService("public sealed class", "CheckName", "CheckSize"), "CheckSize"), File.ReadAllText(service));
+        });
+    }
+
+    // a rule removed from the model: --rewrite leaves its file alone, --rewrite=force keeps the
+    // region at the end of the file, which --rewrite then sees as edited by hand
+    [TestMethod]
+    public void ACustomRegionTheTemplatesNoLongerWriteIsNeverLost()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var (specs, templates, service) = ScaffoldCustomRegions(work);
+            FillCustomRegion(service, "CheckSize");
+            var filled = File.ReadAllText(service);
+            File.WriteAllText(Path.Combine(specs, "model.yaml"), RuleModel("check_name"));
+
+            var output = DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite", "--templateSpecDirectory=" + templates);
+
+            StringAssert.Contains(output, $"Skip file with custom regions the templates no longer write {service}: CheckSize");
+            StringAssert.Contains(output, "1 file(s) skipped for their custom regions");
+            Assert.AreEqual(filled, File.ReadAllText(service));
+
+            output = DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite=force", "--templateSpecDirectory=" + templates);
+
+            StringAssert.Contains(output, $"Keep at the end of the file the custom regions the templates no longer write {service}: CheckSize");
+            Assert.AreEqual(CustomService("public class", "CheckName") + "\r\n" + """
+                    #region Custom CheckSize
+                    private bool CheckSize() => Name.Length > 0;
+                    #endregion Custom CheckSize
+
+                """.Replace("\n", "\r\n"), File.ReadAllText(service));
+
+            output = DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite", "--templateSpecDirectory=" + templates);
+
+            StringAssert.Contains(output, "Skip file edited by hand " + service);
+        });
+    }
+
+    [TestMethod]
+    public void AFileWithAMalformedCustomRegionIsNotRewritten()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var (specs, templates, service) = ScaffoldCustomRegions(work);
+            var malformed = File.ReadAllText(service).Replace("    #endregion Custom CheckName\r\n", string.Empty);
+            File.WriteAllText(service, malformed);
+
+            var output = DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite=force", "--templateSpecDirectory=" + templates);
+
+            StringAssert.Contains(output, $"Skip file with a malformed custom region {service}, line 7: #region Custom CheckSize inside #region Custom CheckName (line 4): custom regions do not nest");
+            Assert.AreEqual(malformed, File.ReadAllText(service));
+        });
+    }
+
+    // the other files are written and recorded: the next run knows them
+    [TestMethod]
+    public void AMalformedCustomRegionInATemplateIsRefused()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var templates = CopyCustomRegionTemplates(work, ServiceTemplate.Replace("    #endregion Custom _RULE_\n", string.Empty));
+            var specs = WriteSpecs(work, RuleModel("check_name"));
+
+            var (exitCode, output) = DeterminismTests.StartBurgr(specs, "--scaffold", "--templateSpecDirectory=" + templates);
+
+            Assert.AreNotEqual(0, exitCode, output);
+            var service = Path.Combine(work, "output", "Shop", "Domain", "Services", "ProductService.cs");
+            StringAssert.Contains(output, $"Malformed custom region in the templates, file(s) not written:");
+            StringAssert.Contains(output, $"{service}, generated content line 5: #region Custom CheckName without its #endregion Custom CheckName");
+            Assert.IsFalse(File.Exists(service));
+            Assert.IsTrue(File.Exists(Path.Combine(work, "output", "Shop", "Domain", "Validators", "ProductValidator.cs")));
+            Assert.IsTrue(ReadBurgrOutput(specs).GetProperty("Files").TryGetProperty("Shop/Domain/Validators/ProductValidator.cs", out _));
+        });
+    }
+
+    // burgr.output hashes the default bodies: a --rewrite that keeps a filled region does not
+    // make --reset take it for a file left as written
+    [TestMethod]
+    public void ResetKeepsAFileWhoseCustomRegionIsFilledAndResetForceDeletesIt()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var (specs, templates, service) = ScaffoldCustomRegions(work);
+
+            var output = DeterminismTests.RunBurgr(specs, "--scaffold", "--reset");
+
+            StringAssert.Contains(output, "Delete file " + service);
+
+            DeterminismTests.RunBurgr(specs, "--scaffold", "--templateSpecDirectory=" + templates);
+            FillCustomRegion(service, "CheckName");
+            DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite", "--templateSpecDirectory=" + templates);
+
+            output = DeterminismTests.RunBurgr(specs, "--scaffold", "--reset");
+
+            StringAssert.Contains(output, "Keep file edited by hand " + service);
+            Assert.IsTrue(File.Exists(service));
+
+            DeterminismTests.RunBurgr(specs, "--scaffold", "--reset=force");
+
+            Assert.IsFalse(File.Exists(service));
+        });
+    }
+
+    // without skeletons, a file is compared whole, as before custom regions
+    [TestMethod]
+    public void BurgrOutputWithoutSkeletonsIsRead()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var (specs, templates, service) = ScaffoldCustomRegions(work);
+            var burgrOutputPath = Path.Combine(specs, "burgr.output");
+            var files = ReadBurgrOutput(specs).GetProperty("Files").GetRawText();
+            File.WriteAllText(burgrOutputPath, "{\r\n  \"Files\": " + files + "\r\n}\r\n");
+            ChangeServiceTemplate(templates);
+
+            var output = DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite", "--templateSpecDirectory=" + templates);
+
+            StringAssert.Contains(output, "Rewrite file " + service);
+            Assert.IsTrue(ReadBurgrOutput(specs).TryGetProperty("Skeletons", out _));
+
+            File.WriteAllText(burgrOutputPath, "{\r\n  \"Files\": " + ReadBurgrOutput(specs).GetProperty("Files").GetRawText() + "\r\n}\r\n");
+            FillCustomRegion(service, "CheckName");
+            ChangeServiceTemplate(templates, "internal");
+
+            output = DeterminismTests.RunBurgr(specs, "--scaffold", "--rewrite", "--templateSpecDirectory=" + templates);
+
+            StringAssert.Contains(output, "Skip file edited by hand " + service);
+        });
+    }
+
+    [TestMethod]
+    public void GenerationKeepsTheDefaultBodyOfACustomRegionWithoutItsMarkers()
+    {
+        DeterminismTests.InWorkDirectory(work =>
+        {
+            var templates = CopyCustomRegionTemplates(work, ServiceTemplate);
+            var specs = WriteSpecs(work, RuleModel("check_name"));
+
+            DeterminismTests.RunBurgr(specs, "--templateSpecDirectory=" + templates);
+
+            var content = File.ReadAllText(Directory.GetFiles(Path.Combine(work, "output"), "ProductService*.cs", SearchOption.AllDirectories).Single());
+            StringAssert.Contains(content, "    private bool CheckName() => true;\r\n");
+            Assert.IsFalse(content.Contains("#region Custom") || content.Contains("#endregion Custom"), content);
+        });
+    }
+
+    private const string ServiceTemplate = """
+        #region foreach MODEL[AG]
+        namespace _MODULE_NAMESPACE_.Domain.Services;
+
+        public class CLASSNAMEService
+        {
+            #region foreach RULE[BA]
+            #region Custom _RULE_
+            private bool _RULE_() => true;
+            #endregion Custom _RULE_
+            #endregion foreach RULE
+        }
+        #endregion foreach MODEL
+
+        """;
+
+    private static string RuleModel(params string[] rules)
+    {
+        return Model.Replace("    api:", "    rules:\n      before_add:\n" + string.Concat(rules.Select(r => $"        - {r}\n")) + "    api:");
+    }
+
+    // what scaffolding writes from ServiceTemplate: the blank lines of a template are dropped,
+    // a loop writes one after each iteration
+    private static string CustomService(string declaration, params string[] rules)
+    {
+        return "namespace Acme.Shop.Domain.Services;\r\n"
+            + $"{declaration} ProductService\r\n{{\r\n"
+            + string.Concat(rules.Select(r => $"    #region Custom {r}\r\n    private bool {r}() => true;\r\n    #endregion Custom {r}\r\n\r\n"))
+            + "}";
+    }
+
+    private static string Filled(string content, string rule)
+    {
+        return content.Replace($"private bool {rule}() => true;", $"private bool {rule}() => Name.Length > 0;");
+    }
+
+    private static void FillCustomRegion(string service, string rule)
+    {
+        File.WriteAllText(service, Filled(File.ReadAllText(service), rule));
+    }
+
+    private static (string Specs, string Templates, string Service) ScaffoldCustomRegions(string work)
+    {
+        var templates = CopyCustomRegionTemplates(work, ServiceTemplate);
+        var specs = WriteSpecs(work, RuleModel("check_name", "check_size"));
+        DeterminismTests.RunBurgr(specs, "--scaffold", "--templateSpecDirectory=" + templates);
+        return (specs, templates, Path.Combine(work, "output", "Shop", "Domain", "Services", "ProductService.cs"));
+    }
+
+    private static string CopyCustomRegionTemplates(string work, string serviceTemplate)
+    {
+        var templates = CopyTemplates(work);
+        File.WriteAllText(Path.Combine(templates, "Domain", "Service.cs.tpl"), serviceTemplate);
+        File.AppendAllText(Path.Combine(templates, "Domain", "burgr.yaml"), """
+
+              custom_service:
+                source: Service.cs.tpl
+                file_suffix: Service.cs
+                destination_suffix: Domain|Services
+                destination_language: CS
+                is_generate_per_model_description: true
+
+            """);
+        var manifestPath = Path.Combine(templates, TemplateManifest.FileName);
+        var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(manifestPath))!.AsObject();
+        manifest["SupportedFeatures"]!.AsArray().Add("rules");
+        File.WriteAllText(manifestPath, manifest.ToJsonString());
+        return templates;
+    }
+
+    private static void ChangeServiceTemplate(string templates, string modifier = "public")
+    {
+        File.WriteAllText(Path.Combine(templates, "Domain", "Service.cs.tpl"), ServiceTemplate.Replace("public class", modifier + " sealed class"));
+    }
+
+    private static System.Text.Json.JsonElement ReadBurgrOutput(string specs)
+    {
+        return System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(specs, "burgr.output"))).RootElement;
     }
 
     private static void ChangeValidatorTemplate(string templates, string modifier = "public")

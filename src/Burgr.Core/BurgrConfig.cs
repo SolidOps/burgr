@@ -50,5 +50,8 @@ namespace SolidOps.Burgr.Core
         // Transients of the external module referenced by this one (anything else is an
         // aggregate root).
         public string[] Transients { get; set; }
+        // Tables of the external objects whose table is not their PascalCase plural, by
+        // object name as in the reference type ("service_category": "ServiceCategories").
+        public Dictionary<string, string> Tables { get; set; }
     }
 }

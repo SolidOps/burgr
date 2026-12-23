@@ -10,6 +10,10 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
 {
     public static string Name = "Property";
     private const string SqlTypeToken = "_SQLTYPE_";
+    private const string SqlNameToken = "_SQLNAME_";
+    private const string SqlNullToken = "_SQLNULL_";
+    private const string SqlDefaultToken = "_SQLDEFAULT_";
+    private const string SqlReferencedTableToken = "_SQLREFTABLE_";
     public override string DescriptorType => Name;
 
     public List<string> KnownSuffixes { get; set; } = new() { "Data", "Aggregate", "Entity", "DTO", "Model", "" };
@@ -65,10 +69,27 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
         {
             template.Set("Navigation", NavigationType.None.ToString());
         }
+
+        // column_order first, in its order, then the others in YAML order: a stable sort of
+        // the list the loop then goes through
+        if (models.Any(m => m.Get("ColumnOrder") != null))
+        {
+            var ordered = models
+                .OrderBy(m => m.Get("ColumnOrder") == null ? 1 : 0)
+                .ThenBy(m => m.Get<int?>("ColumnOrder") ?? 0)
+                .ToList();
+            models.Clear();
+            models.AddRange(ordered);
+        }
     }
 
     protected override string CheckIfApply(ModelDescriptor model, TemplateDescriptor template)
     {
+        if (model.Is("Disabled") && !template.Is("IncludeDisabled"))
+        {
+            return "property is disabled";
+        }
+
         if (model.Get("SpecialType") == SpecialType.Calculated.ToString() && !template.Is("Calculated"))
         {
             return "template not calculated";
@@ -307,13 +328,7 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
 
         bool templateNullable = template.Is("NullableOnly") || !template.Is("NonNullableOnly");
 
-        if ((model.Get("PropertyType") == "Simple" && template.Is("Simple")) || (model.Get("PropertyType") == "Enum" && template.Is("Enum")))
-        {
-            if (result.Contains(SqlTypeToken, StringComparison.Ordinal))
-            {
-                result = result.Replace(SqlTypeToken, SqlServerTypes.Get(model));
-            }
-        }
+        result = ReplaceSqlTokens(result, model, conversionService);
 
         if (model.Get("PropertyType") == "Simple" && template.Is("Simple"))
         {
@@ -511,6 +526,46 @@ public partial class PropertyGenerator : BaseBurgrGenerator, IGenerator
         }
 
         return result;
+    }
+
+    // The column of any kind of property, for a single loop over the columns of a table.
+    private static string ReplaceSqlTokens(string result, ModelDescriptor model, IConversionService conversionService)
+    {
+        if (result.Contains(SqlTypeToken, StringComparison.Ordinal))
+        {
+            result = result.Replace(SqlTypeToken, SqlServerTypes.Get(model));
+        }
+        if (result.Contains(SqlNameToken, StringComparison.Ordinal))
+        {
+            result = result.Replace(SqlNameToken, conversionService.ConvertPropertyName(model.Get("IdPropertyName") ?? model.Get("PropertyName")));
+        }
+        if (result.Contains(SqlNullToken, StringComparison.Ordinal))
+        {
+            result = result.Replace(SqlNullToken, model.Is("Null") ? "NULL" : "NOT NULL");
+        }
+        if (result.Contains(SqlDefaultToken, StringComparison.Ordinal))
+        {
+            // default_value is SQL, written as it is
+            string defaultValue = model.Get("DefaultValue");
+            result = result.Replace(SqlDefaultToken, string.IsNullOrEmpty(defaultValue) ? string.Empty : $" DEFAULT ({defaultValue})");
+        }
+        if (result.Contains(SqlReferencedTableToken, StringComparison.Ordinal))
+        {
+            result = result.Replace(SqlReferencedTableToken, ReferencedTable(model));
+        }
+        return result;
+    }
+
+    // The table of the referenced object: the one burgr.json names for an external object,
+    // else the PascalCase plural, as _PROPERTYTYPES_ and _CLASSNAMES_ (table_name aside).
+    private static string ReferencedTable(ModelDescriptor model)
+    {
+        var related = model.GetRelated("Object");
+        if ((model.Get("PropertyType") != "Model" && model.Get("PropertyType") != "ReferencedModel") || related == null)
+        {
+            throw new InvalidOperationException($"_SQLREFTABLE_ is only for a reference, {model.Parent?.Name}.{model.Name} is not one");
+        }
+        return related.Get("ExternalTableName") ?? ConversionHelper.ConvertToPascalCase(related.PluralName);
     }
 
     // A back link names the child's reference to the parent, for a navigation whose child
@@ -761,5 +816,7 @@ public class PropertyTemplateParser : ITemplateParser
         // - boolean
         Options.Add(new TemplateOption() { Name = "Boolean", Tag = "[BO]", });
         Options.Add(new TemplateOption() { Name = "NonBoolean", Tag = "[NBO]", });
+        // - disabled (is_disabled), left out of a loop without it
+        Options.Add(new TemplateOption() { Name = "IncludeDisabled", Tag = "[DIS]", });
     }
 }

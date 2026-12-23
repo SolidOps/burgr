@@ -49,6 +49,7 @@ namespace SolidOps.Burgr.Core
             string overrideDestination = null;
             Dictionary<string, string> externalModuleKeysTypes = new();
             Dictionary<string, string[]> externalModuleTransients = new();
+            Dictionary<string, Dictionary<string, string>> externalModuleTables = new();
             string modelTypeParserEngineType = DefaultModelParserEngineType;
             string templateTypeParserEngineType = DefaultTemplateParserEngineType;
             bool onlyOneDll = true;
@@ -138,6 +139,7 @@ namespace SolidOps.Burgr.Core
                 {
                     externalModuleKeysTypes = config.ExternalModules.ToDictionary(m => m.Key, m => m.Value.IdentityKeysType ?? "Guid");
                     externalModuleTransients = config.ExternalModules.ToDictionary(m => m.Key, m => m.Value.Transients ?? []);
+                    externalModuleTables = config.ExternalModules.ToDictionary(m => m.Key, m => m.Value.Tables ?? new Dictionary<string, string>());
                 }
                 if (config.ForcedPrefix != null)
                 {
@@ -321,6 +323,7 @@ namespace SolidOps.Burgr.Core
                 IdentityKeysType = identityKeysType,
                 ExternalModuleKeysTypes = externalModuleKeysTypes,
                 ExternalModuleTransients = externalModuleTransients,
+                ExternalModuleTables = externalModuleTables,
                 ForcedPrefix = forcedPrefix,
                 ZeroIsNoReference = zeroIsNoReference,
                 OverrideDestination = overrideDestination,

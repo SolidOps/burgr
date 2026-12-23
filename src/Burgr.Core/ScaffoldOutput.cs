@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace SolidOps.Burgr.Core
 {
@@ -22,7 +24,9 @@ namespace SolidOps.Burgr.Core
     }
 
     // burgr.output, next to burgr.json: the files scaffolding wrote and the hash of what it
-    // wrote, so that --rewrite touches only them, and leaves those edited by hand alone.
+    // wrote, so that --rewrite touches only them, and leaves those edited by hand alone. A file
+    // with custom regions is hashed with their default bodies, and its skeleton (bodies emptied)
+    // tells --rewrite whether it was edited outside of them.
     public class ScaffoldOutput
     {
         public const string FileName = "burgr.output";
@@ -32,17 +36,20 @@ namespace SolidOps.Burgr.Core
         private readonly string path;
         private readonly string buildingDirectory;
         private readonly SortedDictionary<string, string> files;
+        private readonly SortedDictionary<string, string> skeletons;
 
-        private ScaffoldOutput(string path, string buildingDirectory, SortedDictionary<string, string> files)
+        private ScaffoldOutput(string path, string buildingDirectory, SortedDictionary<string, string> files, SortedDictionary<string, string> skeletons)
         {
             this.path = path;
             this.buildingDirectory = buildingDirectory;
             this.files = files;
+            this.skeletons = skeletons;
         }
 
         public static ScaffoldOutput Read(string path, string buildingDirectory)
         {
             var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            var skeletons = new SortedDictionary<string, string>(StringComparer.Ordinal);
             if (File.Exists(path))
             {
                 var content = JsonSerializer.Deserialize<ScaffoldOutputContent>(File.ReadAllText(path))
@@ -51,8 +58,12 @@ namespace SolidOps.Burgr.Core
                 {
                     files[file] = hash;
                 }
+                foreach (var (file, hash) in content.Skeletons ?? new Dictionary<string, string>())
+                {
+                    skeletons[file] = hash;
+                }
             }
-            return new ScaffoldOutput(path, Path.GetFullPath(buildingDirectory), files);
+            return new ScaffoldOutput(path, Path.GetFullPath(buildingDirectory), files, skeletons);
         }
 
         public bool Contains(string filePath)
@@ -66,9 +77,28 @@ namespace SolidOps.Burgr.Core
             return files.TryGetValue(Key(filePath), out var hash) && hash == Hash(filePath);
         }
 
-        public void Record(string filePath)
+        // false when the file on disk was edited outside of its custom regions, or at all when
+        // burgr.output has no skeleton for it
+        public bool IsUnchangedOutsideCustomRegions(string filePath, string content)
         {
-            files[Key(filePath)] = Hash(filePath);
+            return skeletons.TryGetValue(Key(filePath), out var skeleton)
+                ? skeleton == HashContent(CustomRegions.Skeleton(content))
+                : IsUnchanged(filePath);
+        }
+
+        // content: the file as the templates write it, custom regions with their default body
+        public void Record(string filePath, string content, bool hasCustomRegions)
+        {
+            var key = Key(filePath);
+            files[key] = HashContent(content);
+            if (hasCustomRegions)
+            {
+                skeletons[key] = HashContent(CustomRegions.Skeleton(content));
+            }
+            else
+            {
+                skeletons.Remove(key);
+            }
         }
 
         // an entry stays while its file exists: it may come from a template folder this run
@@ -77,10 +107,10 @@ namespace SolidOps.Burgr.Core
         {
             foreach (var file in files.Keys.Where(f => !File.Exists(Path.Combine(buildingDirectory, f))).ToList())
             {
-                files.Remove(file);
+                Remove(file);
             }
 
-            var content = JsonSerializer.Serialize(new ScaffoldOutputContent { Files = files }, JsonOptions) + "\r\n";
+            var content = JsonSerializer.Serialize(new ScaffoldOutputContent { Files = files, Skeletons = skeletons.Count > 0 ? skeletons : null }, JsonOptions) + "\r\n";
             if (File.Exists(path) && File.ReadAllText(path) == content)
             {
                 return;
@@ -100,7 +130,7 @@ namespace SolidOps.Burgr.Core
                 var filePath = Path.GetFullPath(Path.Combine(buildingDirectory, file));
                 if (!File.Exists(filePath))
                 {
-                    files.Remove(file);
+                    Remove(file);
                     continue;
                 }
                 if (reset != ScaffoldReset.Force && !IsUnchanged(filePath))
@@ -110,7 +140,7 @@ namespace SolidOps.Burgr.Core
                     continue;
                 }
                 File.Delete(filePath);
-                files.Remove(file);
+                Remove(file);
                 deleted++;
                 Console.WriteLine($"Delete file {filePath}");
                 DeleteEmptiedFolders(Path.GetDirectoryName(filePath));
@@ -147,6 +177,12 @@ namespace SolidOps.Burgr.Core
             }
         }
 
+        private void Remove(string key)
+        {
+            files.Remove(key);
+            skeletons.Remove(key);
+        }
+
         private string Key(string filePath)
         {
             return Path.GetRelativePath(buildingDirectory, Path.GetFullPath(filePath)).Replace('\\', '/');
@@ -157,9 +193,18 @@ namespace SolidOps.Burgr.Core
             return Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(filePath)));
         }
 
+        // the bytes File.WriteAllText writes: UTF-8 without BOM
+        private static string HashContent(string content)
+        {
+            return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
+        }
+
         private class ScaffoldOutputContent
         {
             public IDictionary<string, string> Files { get; set; }
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public IDictionary<string, string> Skeletons { get; set; }
         }
     }
 }
